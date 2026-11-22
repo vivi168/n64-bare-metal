@@ -44,7 +44,7 @@ SECTIONS
 
 	.sdata ALIGN(16) : AT(ALIGN(LOADADDR(.data) + SIZEOF(.data), 16))
 	{
-		__gp = . + 0x8000;
+		_gp = . + 0x8000;
 
 		*(.sdata .sdata.*)
 

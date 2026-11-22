@@ -430,8 +430,21 @@ void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2i v1, struct Vec2i v2,
 	p[7] = word3_lo;
 }
 
+
+extern float absf(float x);
+extern float floorf(float x);
+extern float ceilf(float x);
+
 // FPU test
-float ronre(float i, float j) {
+float ronre(float i, float j, float k) {
+	float x, y, z;
+	x = absf(i);
+	y = floorf(j);
+	z = ceilf(k);
+	*(volatile uint32_t*)(ISSOU-4) = *(uint32_t *)&x;
+	*(volatile uint32_t*)(ISSOU+4) = *(uint32_t *)&y;
+	*(volatile uint32_t*)(ISSOU+8) = *(uint32_t *)&z;
+
 	return i * j;
 }
 
@@ -451,7 +464,7 @@ void main(void)
 	const uint32_t rw = 32 - 1;
 	const uint32_t rh = 32 - 1;
 
-	float rire = ronre(13.37f, 26.52f);
+	float rire = ronre(-13.37f, -26.52f, -14.1f);
 	*(volatile uint32_t *)ISSOU = *(uint32_t *) &rire;
 
 	{

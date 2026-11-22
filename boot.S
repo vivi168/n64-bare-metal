@@ -13,8 +13,29 @@ _start:
 	lui $sp, 0x8040
 	addiu $sp, $sp, -16
 
-	/* set  global pointer */
-	la $gp, __gp
+	/* set global pointer */
+	la $gp, _gp
+
+	/* FPU (COP1) initialization */
+	/* values taken from libdragon init_cop1 */
+	cfc1 $t0, $31
+	nop
+
+	/* disable all pending exceptions (overflow, underflow, not_implemented, div by 0, inexact op, invalid op) */
+	lui $t1, 0xfffc
+	ori $t1, $t1, 0x0fff
+	and $t0, $t0, $t1
+
+#ifndef NDEBUG
+	/* in debug mode enable some exception: overflow, div by 0 and invalid op */
+	ori $t0, $t0, 0x0e00
+#endif
+
+	/* denormalized number handling, don't generate exception when they occur (set C1_FCR31_FS bit) */
+	lui $t1, 0x0100
+	or $t0, $t0, $t1
+
+	ctc1 $t0, $31
 
 	/* clear bss */
 	lui $t0, %hi(__bss_start)
