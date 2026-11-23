@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stddef.h>
+#include <float.h> // FLT_MIN
 
 #define SCREEN_W 320
 #define SCREEN_H 240
@@ -289,6 +290,12 @@ struct Vec2i
 	int32_t y;
 };
 
+struct Vec2f
+{
+	float x;
+	float y;
+};
+
 /*
 fill triangle
 word0
@@ -430,10 +437,97 @@ void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2i v1, struct Vec2i v2,
 	p[7] = word3_lo;
 }
 
-
 extern float absf(float x);
 extern float floorf(float x);
 extern float ceilf(float x);
+
+static inline uint32_t f_to_s11_2(float x)
+{
+	int32_t v = (int32_t)floorf(x * 4.f);
+
+	if (v < -2048.f * 4.f) { // 11 bits for integer part, shifted by 2
+		v = 0x2000;
+	} else if (v >= 2048.f * 4.f) {
+		v = 0x1fff;
+	}
+
+	return v & 0x3fff;
+}
+
+static inline uint32_t f_to_s15_16(float x)
+{
+	if (x < -32768.f) {
+		return 0x80000000;
+	} else if (x >= 32768.f) {
+		return 0x7FFFFFFF;
+	}
+
+	return (uint32_t)(int32_t)floorf(x * 65536.0f);
+}
+
+void RDP_FillTriangleF(uint32_t* cmd_list_dest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3)
+{
+	// 1. sort vertices by Y
+	if (v2.y < v1.y) {
+		struct Vec2f tmp = v1;
+		v1 = v2;
+		v2 = tmp;
+	}
+
+	if (v3.y < v1.y) {
+		struct Vec2f tmp = v1;
+		v1 = v3;
+		v3 = tmp;
+	}
+
+	if (v3.y < v2.y) {
+		struct Vec2f tmp = v2;
+		v2 = v3;
+		v3 = tmp;
+	}
+
+	// 2. snap Y coordinates to 1/4 subpixel
+	v1.y = floorf(v1.y * 4.f) * 0.25f;
+	v2.y = floorf(v2.y * 4.f) * 0.25f;
+	v3.y = floorf(v3.y * 4.f) * 0.25f;
+
+	// 3. dtermine lmajor (H edge left, M edge right)
+	float hx = (v3.x - v1.x);
+	float hy = (v3.y - v1.y);
+	float mx = (v2.x - v1.x);
+	float my = (v2.y - v1.y);
+	float lx = (v3.x - v2.x);
+	float ly = (v3.y - v2.y);
+
+	float cross = mx * hy - hx * my;
+	if (absf(cross) <= FLT_MIN) {
+		return; // degenerate
+	}
+	uint32_t lmajor = cross > 0;
+
+	// 4. slopes
+	float dxHdy = (absf(hy) > FLT_MIN) ? hx / hy : 0.f;
+	float dxMdy = (absf(my) > FLT_MIN) ? mx / my : 0.f;
+	float dxLdy = (absf(ly) > FLT_MIN) ? lx / ly : 0.f;
+
+	// xm and xh are the points at which M edge and H edge intercept the previous scanline
+	// going up 1 Y advance X by the inv slope (dx/dy)
+	float dy = floorf(v1.y) - v1.y; // fraction of 1 Y (eg if v.y is 3.25, previous scanline is at 3, thus we need to advance by 0.25 * inv slope to find the x intercept)
+	float xh = v1.x + dy * dxHdy;
+	float xm = v1.x + dy * dxMdy;
+	float xl = v2.x; // since we snapped Y to 1/4 subpixel, xl == v2.x
+
+	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
+
+	p[0] = (0x8 << 24) | (lmajor << 23) | f_to_s11_2(v3.y);
+	p[1] = (f_to_s11_2(v2.y) << 16) | f_to_s11_2(v1.y);
+	p[2] = f_to_s15_16(xl);
+	p[3] = f_to_s15_16(dxLdy);
+	p[4] = f_to_s15_16(xh);
+	p[5] = f_to_s15_16(dxHdy);
+	p[6] = f_to_s15_16(xm);
+	p[7] = f_to_s15_16(dxMdy);
+}
 
 // FPU test
 float ronre(float i, float j, float k) {
@@ -534,16 +628,16 @@ void main(void)
 			};
 
 			RDP_SetFillColor(&command_buffer[10], 0xff, 0x80, 0x40);
-			RDP_FillTriangle(&command_buffer[12],
-					(struct Vec2i){276, 100},
-					(struct Vec2i){118, 26},
-					(struct Vec2i){81, 216}
+			RDP_FillTriangleF(&command_buffer[12],
+					(struct Vec2f){274.13, 100},
+					(struct Vec2f){118, 26.123},
+					(struct Vec2f){81.123, 216}
 					);
 			RDP_SetFillColor(&command_buffer[20], 0x55, 0xaa, 0xaa);
-			RDP_FillTriangle(&command_buffer[22],
-					(struct Vec2i){202, 33},
-					(struct Vec2i){157, 212},
-					(struct Vec2i){73, 71}
+			RDP_FillTriangleF(&command_buffer[22],
+					(struct Vec2f){274.92, 100.26},
+					(struct Vec2f){81.123, 216},
+					(struct Vec2f){264.6, 204.1337}
 					);
 			// in cycle_type = FILL and COPY modes, bot right corner coords are inclusive, so -1
 			RDP_SetFillColor(&command_buffer[30], 0x4a, 0x73, 0xd5);
