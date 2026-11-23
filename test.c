@@ -437,13 +437,9 @@ extern float ceilf(float x);
 
 // FPU test
 float ronre(float i, float j, float k) {
-	float x, y, z;
-	x = absf(i);
-	y = floorf(j);
-	z = ceilf(k);
-	*(volatile uint32_t*)(ISSOU-4) = *(uint32_t *)&x;
-	*(volatile uint32_t*)(ISSOU+4) = *(uint32_t *)&y;
-	*(volatile uint32_t*)(ISSOU+8) = *(uint32_t *)&z;
+	*(volatile float*)(ISSOU-4) = absf(i);
+	*(volatile float*)(ISSOU+4) = floorf(j);
+	*(volatile float*)(ISSOU+8) = ceilf(k);
 
 	return i * j;
 }
@@ -465,7 +461,7 @@ void main(void)
 	const uint32_t rh = 32 - 1;
 
 	float rire = ronre(-13.37f, -26.52f, -14.1f);
-	*(volatile uint32_t *)ISSOU = *(uint32_t *) &rire;
+	*(volatile float *)ISSOU = rire;
 
 	{
 		// enable_interrupts();
