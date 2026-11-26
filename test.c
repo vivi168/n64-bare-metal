@@ -13,8 +13,6 @@
 
 #define REG32(a) ((volatile uint32_t *)(a))
 
-#define ISSOU 0xA00FFFF0
-
 #define VI_BASE           0xA4400000
 #define VI_STATUS         REG32(VI_BASE)
 #define VI_ORIGIN         REG32(VI_BASE + 0x04)
@@ -143,6 +141,11 @@ static _Alignas(8) uint32_t PIF_Init[] = {
 
 static _Alignas(8) uint32_t PIF_JoyState[16];
 
+static _Alignas(16) uint32_t ISSOU[8];
+
+static _Alignas(16) uint16_t FrameBuffer1[320*240];
+static _Alignas(16) uint16_t FrameBuffer2[320*240];
+
 struct JoyState
 {
     uint32_t a : 1;
@@ -242,7 +245,7 @@ static void vi_init(void)
 		VI_CTL_TYPE_16BPP;
 
 	*VI_STATUS = status;
-	*VI_ORIGIN = 0xA0100000;
+	*VI_ORIGIN = KSEG1ADDR(FrameBuffer1);
 	*VI_WIDTH = SCREEN_W;
 	*VI_V_INTR = 2;
 	*VI_V_CURRENT_LINE = 0;
@@ -529,11 +532,20 @@ void RDP_FillTriangleF(uint32_t* cmd_list_dest, struct Vec2f v1, struct Vec2f v2
 	p[7] = f_to_s15_16(dxMdy);
 }
 
+void RDP_SetColorImage(uint32_t* cmd_list_dest, uint8_t format, uint8_t size, uint16_t width, uint32_t base_addr)
+{
+	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
+
+	p[0] = (0x3f << 24) | ((format) << 21) | ((size) << 19) | (width - 1);
+	p[1] = base_addr;
+
+}
+
 // FPU test
 float ronre(float i, float j, float k) {
-	*(volatile float*)(ISSOU-4) = absf(i);
-	*(volatile float*)(ISSOU+4) = floorf(j);
-	*(volatile float*)(ISSOU+8) = ceilf(k);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+4) = absf(i);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+8) = floorf(j);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+12) = ceilf(k);
 
 	return i * j;
 }
@@ -547,7 +559,7 @@ void main(void)
 	vi_init();
 	init_joypad();
 
-	*(volatile uint32_t*)ISSOU = sizeof(struct JoyState);
+	*(volatile uint32_t*)KSEG1ADDR(ISSOU) = sizeof(struct JoyState);
 
 	int32_t rx = SCREEN_W/2 - 16;
 	int32_t ry = SCREEN_H/2 - 16;
@@ -555,7 +567,7 @@ void main(void)
 	const uint32_t rh = 32 - 1;
 
 	float rire = ronre(-13.37f, -26.52f, -14.1f);
-	*(volatile float *)ISSOU = rire;
+	*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
 
 	{
 		// enable_interrupts();
@@ -603,7 +615,7 @@ void main(void)
 			static _Alignas(8) uint32_t command_buffer[] = {
 				0x2D000000, 0x005003c0, // Set_Scissor
 				0x2f300000, 0x00000000, // Set_Other_Modes. bit 52-53 = cycle type
-				0x3f10013f, 0x00100000, // Set_Color_Image
+				0x00000000, 0x00000000, // Set_Color_Image (placeholder)
 				0x37000000, 0xf83ff83f, // Set_Fill_Color
 				0x364fc3bc, 0x00000000, // Fill_Rectangle
 
@@ -627,6 +639,7 @@ void main(void)
 				0x29000000, 0x00000000, // Sync_Full
 			};
 
+			RDP_SetColorImage(&command_buffer[4], 0, 2, 320, PHYSADDR(FrameBuffer1));
 			RDP_SetFillColor(&command_buffer[10], 0xff, 0x80, 0x40);
 			RDP_FillTriangleF(&command_buffer[12],
 					(struct Vec2f){274.13, 100},
