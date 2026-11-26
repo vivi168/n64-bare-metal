@@ -10,9 +10,9 @@ ldv v9[0], vector1_f(r0) // lo
     ldv v9[8], vector2_f(r0) // lo
 
 // load matrix
-// (since a register is 16 bytes wide a nice trick is to load it side by side so we can transform two vectors at once)
-// eg, row is duplicated at lane 0..3 and lane 4..7
-// duplicate the matrix in memory so we can use lqv
+// (since a register is 16 bytes wide a nice trick is to load the matrix side by side so we can transform two vectors at once)
+// eg, a matrix row is duplicated in both lane 0..3 and lane 4..7
+// FIXME: pre-duplicate the matrix in memory so we can use lqv
 ldv v0[0], matrix_1i(r0)
     ldv v0[8], matrix_1i(r0) // [8] is byte offset here, so 4th lane (a lane is 2 bytes)
 ldv v1[0], matrix_1i+8(r0)
@@ -55,6 +55,7 @@ vmadh v12, v3, v8[3h] // a_hi, b_hi
 // result is 48 bits, 32.16
 // acch [0] and accm [1] (integer), accl [2] (fraction)
 // result in v12 is integer part (accm) clamped to s16
+// shift fractional part into v13
 vsar v13, v31, v31[2]
 
 
