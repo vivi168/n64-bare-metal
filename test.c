@@ -80,6 +80,38 @@
 #define MI_INTR_PI (1 << 4) // ROM > RAM DMA done
 #define MI_INTR_DP (1 << 5) // RDP done (Full_Sync)
 
+// RSP
+#define SP_BASE 0xa4040000
+#define SP_DMA_SPADDR  REG32(SP_BASE)
+#define SP_DMA_RAMADDR REG32(SP_BASE + 0x04)
+#define SP_DMA_RDLEN   REG32(SP_BASE + 0x08)
+#define SP_DMA_WRLEN   REG32(SP_BASE + 0x0c)
+#define SP_STATUS      REG32(SP_BASE + 0x10)
+#define SP_DMA_FULL    REG32(SP_BASE + 0x14)
+#define SP_DMA_BUSY    REG32(SP_BASE + 0x18)
+#define SP_SEMAPHORE   REG32(SP_BASE + 0x1c)
+
+#define SP_PC_BASE 0xa4080000
+#define SP_PC REG32(SP_PC_BASE)
+
+#define SP_MEM_BASE 0xa4000000
+#define DMEM_BASE 0x0000
+#define IMEM_BASE 0x1000
+
+#define RSP_HLT (1 << 0)
+#define RSP_BRK (1 << 1)
+#define RSP_BSY (1 << 2)
+#define RSP_FUL (1 << 3)
+#define RSP_IOF (1 << 4)
+#define RSP_STP (1 << 5)
+#define RSP_IOB (1 << 6)
+
+#define CLR_HLT (1 << 0)
+#define CLR_BRK (1 << 2)
+#define CLR_INT (1 << 3)
+#define CLR_STP (1 << 5)
+#define CLR_IOB (1 << 7)
+
 // Cache related
 #define I_CACHE          0
 #define I_CACHE_SIZE     16384
@@ -258,6 +290,30 @@ static void vi_init(void)
 	*VI_V_BURST = 0xE0204; // V_BURST_START=14, V_BURST_END=516 (typical NTSC values)
 	*VI_X_SCALE = 512; // X_SCALE=0.5 (2.10 format)
 	*VI_Y_SCALE = 1024; // Y_SCALE=1 (2.10 format)
+}
+
+void dma_cpu_rsp(void* start, void* end, uint32_t dst)
+{
+	uint32_t len = (end - start - 1);
+	 // all these: lowest 3 bits always 0
+	*SP_DMA_SPADDR = dst & 0x1ff8;
+	*SP_DMA_RAMADDR = PHYSADDR(start) & ~7;
+	*SP_DMA_RDLEN = len & 0x1ff8;
+}
+
+void rsp_dma_wait(void)
+{
+	while (*SP_STATUS & (RSP_BSY | RSP_FUL)) {}
+}
+
+void rsp_set_pc(uint32_t start)
+{
+	*SP_PC = start & 0xffc; // lowest 2 bits always 0
+}
+
+void rsp_start(void)
+{
+	*SP_STATUS = CLR_HLT | CLR_BRK | CLR_INT | CLR_STP | CLR_IOB;
 }
 
 void RDP_SetFillColor(uint32_t* cmd_list_dest, uint8_t r, uint8_t g, uint8_t b)
@@ -572,6 +628,19 @@ void main(void)
 	{
 		// enable_interrupts();
 		*MI_MASK = 0x0800; // DP full sync
+	}
+
+	// RSP test
+	{
+		extern uint8_t rsp_test_code_start[], rsp_test_code_end[];
+		extern uint8_t rsp_test_data_start[], rsp_test_data_end[];
+		dma_cpu_rsp(rsp_test_code_start, rsp_test_code_end, IMEM_BASE);
+		rsp_dma_wait();
+		dma_cpu_rsp(rsp_test_data_start, rsp_test_data_end, DMEM_BASE);
+		rsp_dma_wait();
+
+		rsp_set_pc(0);
+		rsp_start();
 	}
 
 	for (;;) {
