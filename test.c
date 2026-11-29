@@ -626,14 +626,17 @@ void main(void)
 	*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
 
 	{
-		// enable_interrupts();
-		*MI_MASK = 0x0800; // DP full sync
+		enable_interrupts();
+		*MI_MASK = (1<<11) | (1<<7) | (1<<1); // enable DP full sync, VI, SP interrupts
+						      // FIXME: use some defines...
 	}
 
 	// RSP test
 	{
 		extern uint8_t rsp_test_code_start[], rsp_test_code_end[];
 		extern uint8_t rsp_test_data_start[], rsp_test_data_end[];
+		// later when writing command buffers, we must not forget to writeback cache lines
+		// so the data actually sits in DRAM and not in CPU cache in order for the DMA to pick it
 		dma_cpu_rsp(rsp_test_code_start, rsp_test_code_end, IMEM_BASE);
 		rsp_dma_wait();
 		dma_cpu_rsp(rsp_test_data_start, rsp_test_data_end, DMEM_BASE);
@@ -643,8 +646,12 @@ void main(void)
 		rsp_start();
 	}
 
+	wait_scanline(2);
+	wait_scanline(2);
+
 	for (;;) {
-		wait_vblank();
+		//wait_vblank();
+		wait_scanline(2);
 
 		poll_joypad();
 
@@ -665,9 +672,6 @@ void main(void)
 
 		if (rx < 0) {
 			rx = 0;
-			// enable VBLANK Interrupt when we reach left border
-			// should block the game and set $k0 to DEADC0DE
-			*MI_MASK = MI_INTR_VI;
 		}
 		if (rx > (int32_t)(SCREEN_W - rw)) {
 			rx = SCREEN_W - rw;
