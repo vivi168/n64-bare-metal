@@ -10,7 +10,7 @@ LDFLAGS := -T n64.ld
 
 BUILD   := build
 ROM     := $(BUILD)/homebrew.z64
-OBJS    := $(BUILD)/n64_header.o $(BUILD)/boot.o $(BUILD)/test.o $(BUILD)/interrupt.o $(BUILD)/math.o
+OBJS    := $(BUILD)/n64_header.o $(BUILD)/boot.o $(BUILD)/test.o $(BUILD)/interrupt.o $(BUILD)/math.o $(BUILD)/linalg.o
 RSP     := $(BUILD)/rsp_test.bin $(BUILD)/rsp_test_data.bin
 
 .PHONY: all clean

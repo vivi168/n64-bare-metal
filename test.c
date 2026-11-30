@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <float.h> // FLT_MIN
 
+#include "linalg.h"
+
 #define SCREEN_W 320
 #define SCREEN_H 240
 
@@ -606,6 +608,8 @@ float ronre(float i, float j, float k) {
 	return i * j;
 }
 
+static struct Mat4x4s issoufle;
+
 void main(void)
 {
 	install_interrupts();
@@ -624,6 +628,14 @@ void main(void)
 
 	float rire = ronre(-13.37f, -26.52f, -14.1f);
 	*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
+
+	Mat4x4f loul = {
+		{-104.23835598f,  155.53421204f,  -40.48003656f,  -55.68675094f},
+		{-136.0428297f ,  -47.55138103f, -151.85314727f,  -71.60573503f},
+		{  62.73219642f,  -30.11358951f,  -62.44864206f, -170.26666431f},
+		{ -49.68748469f,  -11.25430852f,   51.35548335f,  130.56244241f},
+	};
+	mat4x4f_to_s(loul, &issoufle);
 
 	{
 		enable_interrupts();
