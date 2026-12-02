@@ -270,8 +270,9 @@ void poll_joypad(void)
 		prevBtnState.raw = currBtnState.raw;
 		currBtnState.raw = js->raw;
 
-		buttonsPressed.raw = currBtnState.raw & ~prevBtnState.raw;
+		buttonsPressed.raw = currBtnState.raw ^ prevBtnState.raw;
 		buttonsHeld.raw = currBtnState.raw & prevBtnState.raw;
+		// TODO: need to handle joystick correctly (delta = curX - prevX, curY - prevY or something)
 	} else if (!(*SI_STATUS & (SI_DMA_BUSY | SI_IO_BUSY))) {
 		// According to n64brew.dev, if the PIF RAM command byte has
 		// bit 0 or 1 set, upon receiving a RD transfer, the PIF will
