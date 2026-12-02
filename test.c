@@ -162,7 +162,7 @@ void invalid_i_cache(void *addr, uint32_t nbytes)
 	}
 }
 
-static _Alignas(8) uint32_t PIF_Init[] = {
+static _Alignas(16) uint32_t PIF_Init[] = {
 	0xFF010401, 0, // controller 1
 	0, 0,          // controller 2
 	0, 0,          // controller 3
@@ -173,35 +173,38 @@ static _Alignas(8) uint32_t PIF_Init[] = {
 	0, 1,          // end with 1 = status register
 };
 
-static _Alignas(8) uint32_t PIF_JoyState[16];
+static _Alignas(16) uint32_t PIF_JoyState[16];
 
 static _Alignas(16) uint32_t ISSOU[8];
 
 static _Alignas(16) uint16_t FrameBuffer1[320*240];
 static _Alignas(16) uint16_t FrameBuffer2[320*240];
 
-struct JoyState
+union JoyState
 {
-    uint32_t a : 1;
-    uint32_t b : 1;
-    uint32_t z : 1;
-    uint32_t start : 1;
-    uint32_t d_up : 1;
-    uint32_t d_down: 1;
-    uint32_t d_left : 1;
-    uint32_t d_right : 1;
+	struct {
+		uint32_t a : 1;
+		uint32_t b : 1;
+		uint32_t z : 1;
+		uint32_t start : 1;
+		uint32_t d_up : 1;
+		uint32_t d_down: 1;
+		uint32_t d_left : 1;
+		uint32_t d_right : 1;
 
-    uint32_t reset : 1;
-    uint32_t unused : 1;
-    uint32_t l : 1;
-    uint32_t r : 1;
-    uint32_t c_up : 1;
-    uint32_t c_down: 1;
-    uint32_t c_left : 1;
-    uint32_t c_right : 1;
+		uint32_t reset : 1;
+		uint32_t unused : 1;
+		uint32_t l : 1;
+		uint32_t r : 1;
+		uint32_t c_up : 1;
+		uint32_t c_down: 1;
+		uint32_t c_left : 1;
+		uint32_t c_right : 1;
 
-    int32_t x_axis : 8;
-    int32_t y_axis : 8;
+		int32_t x_axis : 8;
+		int32_t y_axis : 8;
+	};
+	uint32_t raw;
 };
 
 void *memcpy(void *d, const void *s, size_t n)
@@ -248,12 +251,38 @@ void init_joypad(void)
 	si_wait();
 }
 
+extern volatile uint32_t si_done;
+
+// TODO: struct to hold all of these:
+static union JoyState prevBtnState;
+static union JoyState currBtnState;
+static union JoyState buttonsHeld;
+static union JoyState buttonsPressed;
+
 void poll_joypad(void)
 {
-	*SI_DRAM_ADDR = PHYSADDR(PIF_JoyState);
-	*SI_PIF_ADDR_RD64B = PHYSADDR(PIF_RAM_START);
+	if (si_done) {
+		si_done = 0;
 
-	si_wait();
+		// PIF_JoyState is written via DMA so we must read the uncached memory address
+		// FIXME: invalidate d-cache line instead of this pointer gymnastic?
+		volatile union JoyState *js = (volatile union JoyState *)KSEG1ADDR(&PIF_JoyState[1]);
+		prevBtnState.raw = currBtnState.raw;
+		currBtnState.raw = js->raw;
+
+		buttonsPressed.raw = currBtnState.raw & ~prevBtnState.raw;
+		buttonsHeld.raw = currBtnState.raw & prevBtnState.raw;
+	} else if (!(*SI_STATUS & (SI_DMA_BUSY | SI_IO_BUSY))) {
+		// According to n64brew.dev, if the PIF RAM command byte has
+		// bit 0 or 1 set, upon receiving a RD transfer, the PIF will
+		// first execute the command, thus updating PIF RAM with the
+		// result, and only then iniate the DMA transfer (thus it can take a while)
+		// Since we have PIF_Init packet data (which is joypad read status command)
+		// sitting in PIF RAM, before executing PIF RAM -> DRAM  DMA transfer,
+		// the PIF will read the joypad status and update PIF RAM.
+		*SI_DRAM_ADDR = PHYSADDR(PIF_JoyState);
+		*SI_PIF_ADDR_RD64B = PHYSADDR(PIF_RAM_START);
+	}
 }
 
 void wait_scanline(uint32_t v)
@@ -617,9 +646,9 @@ void main(void)
 
 	si_wait(); // acknowledge the interrupt emited by PIF initialize in boot.S
 	vi_init();
-	init_joypad();
+	init_joypad(); // synchronous si_wait, must be called before si interrupt enabled
 
-	*(volatile uint32_t*)KSEG1ADDR(ISSOU) = sizeof(struct JoyState);
+	*(volatile uint32_t*)KSEG1ADDR(ISSOU) = sizeof(union JoyState);
 
 	int32_t rx = SCREEN_W/2 - 16;
 	int32_t ry = SCREEN_H/2 - 16;
@@ -639,7 +668,7 @@ void main(void)
 
 	{
 		enable_interrupts();
-		*MI_MASK = (1<<11) | (1<<7) | (1<<1); // enable DP full sync, VI, SP interrupts
+		*MI_MASK = (1<<11) | (1<<7) | (1<<3) | (1<<1); // enable DP full sync, VI, SP, SI interrupts
 						      // FIXME: use some defines...
 	}
 
@@ -658,6 +687,7 @@ void main(void)
 		rsp_start();
 	}
 
+	float v1y = 100.26f;
 	wait_scanline(2);
 	wait_scanline(2);
 
@@ -667,18 +697,16 @@ void main(void)
 
 		poll_joypad();
 
-		// PIF_JoyState is written via DMA so we must read the uncached version (via KSEG1)
-		volatile struct JoyState *js = (volatile struct JoyState *)KSEG1ADDR(&PIF_JoyState[1]);
-		if (js->d_up) {
+		if (buttonsHeld.d_up) {
 			ry--;
 		}
-		if (js->d_down) {
+		if (buttonsHeld.d_down) {
 			ry++;
 		}
-		if (js->d_right) {
+		if (buttonsHeld.d_right) {
 			rx++;
 		}
-		if (js->d_left) {
+		if (buttonsHeld.d_left) {
 			rx--;
 		}
 
@@ -693,6 +721,13 @@ void main(void)
 		}
 		if (ry > (int32_t)(SCREEN_H - rh)) {
 			ry = SCREEN_H - rh;
+		}
+
+		if (buttonsPressed.c_up) {
+			v1y -= 1.5f;
+		}
+		if (buttonsPressed.c_down) {
+			v1y += 1.5f;
 		}
 
 		// hardcode some RDP commands
@@ -733,7 +768,7 @@ void main(void)
 					);
 			RDP_SetFillColor(&command_buffer[20], 0x55, 0xaa, 0xaa);
 			RDP_FillTriangleF(&command_buffer[22],
-					(struct Vec2f){274.92, 100.26},
+					(struct Vec2f){274.92, v1y},
 					(struct Vec2f){81.123, 216},
 					(struct Vec2f){264.6, 204.1337}
 					);

@@ -4,7 +4,7 @@ OBJCOPY := mips64-elf-objcopy
 ARMIPS  := armips
 
 CFLAGS  := -march=vr4300 -mtune=vr4300 -mabi=o64 -EB
-CFLAGS  += -ffreestanding -fno-builtin -fno-pic -mno-abicalls -G8
+CFLAGS  += -ffreestanding -fno-builtin -fno-pic -mno-abicalls -G0
 CFLAGS  += -g -Wall -Wextra
 LDFLAGS := -T n64.ld
 

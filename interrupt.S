@@ -86,6 +86,10 @@ rcp_interrupt:
 	bnez $k1, sp_isr
 	nop
 
+	andi $k1, $k0, (1<<1)
+	bnez $k1, si_isr
+	nop
+
 	andi $k1, $k0, (1<<3)
 	bnez $k1, vi_isr
 	nop
@@ -133,6 +137,29 @@ dp_isr:
 	addiu $k0, $k0, 1
 	sw $k0, %lo(dp_count)($k1)
 
+	b end_inthandler
+	nop
+
+si_isr:
+	/* acknowledge */
+	lui $k1, 0xa480
+	sw $zero, 0x18($k1) /* 0xa480_0018 SI_STATUS */
+
+	lui $k1, %hi(si_count)
+	lw $k0, %lo(si_count)($k1)
+	addiu $k0, $k0, 1
+	sw $k0, %lo(si_count)($k1)
+
+	/*
+	   mark si_done flag, safe to read joypad
+	   ideally we would track the type of the DMA transfer so we can
+	   infer what is actually done (aka, not necessarily only joypad status read)
+	*/
+	la $k1, si_done
+	li $k0, 1
+	sw $k0, 0($k1)
+
+
 end_inthandler:
 	eret
 	nop
@@ -144,3 +171,8 @@ vi_count:
     .word 0xffffffff
 dp_count:
     .word 0xffffffff
+si_count:
+    .word 0xffffffff
+.global si_done
+si_done:
+    .word 0
