@@ -128,17 +128,19 @@
 #define HIT_WRITEBACK_INVALIDATE 5
 #define HIT_WRITEBACK            6
 
-#define D_HIT_INVALIDATE (D_CACHE | (HIT_INVALIDATE << 2))
-#define D_HIT_WRITEBACK (D_CACHE | (HIT_WRITEBACK << 2))
+#define D_HIT_INVALIDATE (D_CACHE | (HIT_INVALIDATE << 2)) // invalidate cache lines (so force CPU need to fetch from DRAM)
+#define D_HIT_WRITEBACK (D_CACHE | (HIT_WRITEBACK << 2)) // write dirty cache lines to DRAM
+#define D_HIT_WRITEBACK_INVALIDATE (D_CACHE | (HIT_WRITEBACK_INVALIDATE << 2)) // write dirty cache lines to DRAM and invalidate cache lines
 #define D_INDEX_WRITEBACK_INVALIDATE (D_CACHE | (INDEX_WRITEBACK_INVALIDATE << 2))
-#define D_HIT_WRITEBACK_INVALIDATE (D_CACHE | (HIT_WRITEBACK_INVALIDATE << 2))
 
-#define I_INDEX_INVALIDATE (I_CACHE | (INDEX_INVALIDATE << 2))
 #define I_HIT_INVALIDATE (I_CACHE | (HIT_INVALIDATE << 2))
+#define I_INDEX_INVALIDATE (I_CACHE | (INDEX_INVALIDATE << 2))
 
 #define CACHE_OP(op, addr) asm volatile("cache %0, 0(%1)" :: "i"(op), "r"(addr) : "memory")
 
-void invalid_i_cache(void *addr, uint32_t nbytes)
+// TODO: void invalidate_d_cache();
+
+void invalidate_i_cache(void *addr, uint32_t nbytes)
 {
 	if (nbytes == 0) {
 		return;
@@ -233,7 +235,7 @@ static void install_interrupts(void)
 
 	memcpy(start, __ivt_start, ivt_size);
 
-	invalid_i_cache(start, ivt_size);
+	invalidate_i_cache(start, ivt_size);
 }
 
 static void si_wait(void)
