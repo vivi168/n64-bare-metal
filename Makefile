@@ -8,10 +8,12 @@ CFLAGS  += -ffreestanding -fno-builtin -fno-pic -mno-abicalls -G0
 CFLAGS  += -g -Wall -Wextra
 LDFLAGS := -T n64.ld
 
-BUILD   := build
-ROM     := $(BUILD)/homebrew.z64
-OBJS    := $(BUILD)/n64_header.o $(BUILD)/boot.o $(BUILD)/test.o $(BUILD)/interrupt.o $(BUILD)/math.o $(BUILD)/linalg.o
-RSP     := $(BUILD)/rsp_test.bin $(BUILD)/rsp_test_data.bin
+BUILD	:= build
+ROM	:= $(BUILD)/homebrew.z64
+C_OBJS	:= $(BUILD)/test.o $(BUILD)/linalg.o $(BUILD)/interrupt.o
+S_OBJS	:= $(BUILD)/n64_header.S.o $(BUILD)/boot.S.o $(BUILD)/math.S.o $(BUILD)/interrupt.S.o
+OBJS	:= $(C_OBJS) $(S_OBJS)
+RSP	:= $(BUILD)/rsp_test.bin $(BUILD)/rsp_test_data.bin
 
 .PHONY: all clean
 all: $(ROM)
@@ -24,9 +26,9 @@ $(BUILD)/rsp_test.bin: rsp_test.asm | $(BUILD)
 
 $(BUILD)/rsp_test_data.bin: $(BUILD)/rsp_test.bin
 
-$(BUILD)/n64_header.o: $(RSP)
+$(BUILD)/n64_header.S.o: $(RSP)
 
-$(BUILD)/%.o: %.S | $(BUILD)
+$(BUILD)/%.S.o: %.S | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/%.o: %.c | $(BUILD)
