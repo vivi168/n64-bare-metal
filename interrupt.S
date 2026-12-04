@@ -2,19 +2,19 @@
 .set noreorder
 
 .section .ivt, "ax", @progbits
-    .org 0x0   /* TLB refill, 32 bits task */
-    j inthandler
+	.org 0x0   /* TLB refill, 32 bits task */
+	j inthandler
 
-    .org 0x80   /* XTLB refill, 64 bits task */
-    j inthandler
+	.org 0x80   /* XTLB refill, 64 bits task */
+	j inthandler
 
-    .org 0x100   /* Cache exceptions */
-    j inthandler
+	.org 0x100   /* Cache exceptions */
+	j inthandler
 
-    .org 0x180   /* All other exceptions */
-    j inthandler
+	.org 0x180   /* All other exceptions */
+	j inthandler
 
-    .balign 16
+	.balign 16
 
 #define CP0_STATUS $12
 #define CP0_CAUSE $13
@@ -27,36 +27,36 @@
 
 /* doesn't enable interrupt, must call enable_interrupts */
 init_interrupts:
-    mfc0 $t0, CP0_STATUS
-    ori $t0, $t0, 0x0400 /* set C0_INTERRUPT_RCP */
-    ori $t0, $t0, 0x1000 /* set C0_INTERRUPT_PRENMI (PRENMI is triggered when pressing RESET) */
-    jr $ra
-    mtc0 $t0, CP0_STATUS /* delay slot */
+	mfc0 $t0, CP0_STATUS
+	ori $t0, $t0, 0x0400 /* set C0_INTERRUPT_RCP */
+	ori $t0, $t0, 0x1000 /* set C0_INTERRUPT_PRENMI (PRENMI is triggered when pressing RESET) */
+	jr $ra
+	mtc0 $t0, CP0_STATUS /* delay slot */
 
 .global enable_interrupts
 .type enable_interrupts, @function
 
 enable_interrupts:
-    mfc0 $t0, CP0_STATUS
-    ori $t0, $t0, 1 /* set C0_STATUS_IE */
-    jr $ra
-    mtc0 $t0, CP0_STATUS /* delay slot */
+	mfc0 $t0, CP0_STATUS
+	ori $t0, $t0, 1 /* set C0_STATUS_IE */
+	jr $ra
+	mtc0 $t0, CP0_STATUS /* delay slot */
 
 .global disable_interrupts
 .type disable_interrupts, @function
 
 disable_interrupts:
-    mfc0 $t0, CP0_STATUS
-    srl $t0, 1
-    sll $t0, 1 /* unset C0_STATUS_IE */
-    jr $ra
-    mtc0 $t0, CP0_STATUS /* delay slot */
+	mfc0 $t0, CP0_STATUS
+	srl $t0, 1
+	sll $t0, 1 /* unset C0_STATUS_IE */
+	jr $ra
+	mtc0 $t0, CP0_STATUS /* delay slot */
 
 .global inthandler
 .type inthandler, @function
 
 inthandler:
-    /*
+	/*
 	TODO: should first save all registers, make room on the stack so we can call C code
 
 	CP0_CAUSE
@@ -65,15 +65,15 @@ inthandler:
 		0th bit -> SP
 		3th bit -> VI
 		5th bit -> DP
-    */
-    mfc0 $k0, CP0_CAUSE
-    andi $k1, $k0, (1<<10)
-    bnez $k1, rcp_interrupt
-    nop
+	*/
+	mfc0 $k0, CP0_CAUSE
+	andi $k1, $k0, (1<<10)
+	bnez $k1, rcp_interrupt
+	nop
 
-    /* other interrupts are not handled for now... :rienvu: */
+	/* other interrupts are not handled for now... :rienvu: */
 not_handled_yet:
-    li $k0, 0xdeadc0de
+	li $k0, 0xdeadc0de
 infinite:
 	b infinite
 	nop
@@ -151,9 +151,9 @@ si_isr:
 	sw $k0, %lo(si_count)($k1)
 
 	/*
-	   mark si_done flag, safe to read joypad
-	   ideally we would track the type of the DMA transfer so we can
-	   infer what is actually done (aka, not necessarily only joypad status read)
+		mark si_done flag, safe to read joypad
+		ideally we would track the type of the DMA transfer so we can
+		infer what is actually done (aka, not necessarily only joypad status read)
 	*/
 	la $k1, si_done
 	li $k0, 1
@@ -166,13 +166,13 @@ end_inthandler:
 
 .section .data
 sp_count:
-    .word 0xffffffff
+	.word 0xffffffff
 vi_count:
-    .word 0xffffffff
+	.word 0xffffffff
 dp_count:
-    .word 0xffffffff
+	.word 0xffffffff
 si_count:
-    .word 0xffffffff
+	.word 0xffffffff
 .global si_done
 si_done:
-    .word 0
+	.word 0

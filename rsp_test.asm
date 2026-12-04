@@ -5,31 +5,31 @@
 
 // load vector
 ldv v8[0], vector1_i(r0) // hi
-    ldv v8[8], vector2_i(r0) // hi
+	ldv v8[8], vector2_i(r0) // hi
 ldv v9[0], vector1_f(r0) // lo
-    ldv v9[8], vector2_f(r0) // lo
+	ldv v9[8], vector2_f(r0) // lo
 
 // load matrix
 // (since a register is 16 bytes wide a nice trick is to load the matrix side by side so we can transform two vectors at once)
 // eg, a matrix row is duplicated in both lane 0..3 and lane 4..7
 // FIXME: pre-duplicate the matrix in memory so we can use lqv
 ldv v0[0], matrix_1i(r0)
-    ldv v0[8], matrix_1i(r0) // [8] is byte offset here, so 4th lane (a lane is 2 bytes)
+	ldv v0[8], matrix_1i(r0) // [8] is byte offset here, so 4th lane (a lane is 2 bytes)
 ldv v1[0], matrix_1i+8(r0)
-    ldv v1[8], matrix_1i+8(r0)
+	ldv v1[8], matrix_1i+8(r0)
 ldv v2[0], matrix_1i+16(r0)
-    ldv v2[8], matrix_1i+16(r0)
+	ldv v2[8], matrix_1i+16(r0)
 ldv v3[0], matrix_1i+24(r0)
-    ldv v3[8], matrix_1i+24(r0)
+	ldv v3[8], matrix_1i+24(r0)
 
 ldv v4[0], matrix_1f(r0)
-    ldv v4[8], matrix_1f(r0)
+	ldv v4[8], matrix_1f(r0)
 ldv v5[0], matrix_1f+8(r0)
-    ldv v5[8], matrix_1f+8(r0)
+	ldv v5[8], matrix_1f+8(r0)
 ldv v6[0], matrix_1f+16(r0)
-    ldv v6[8], matrix_1f+16(r0)
+	ldv v6[8], matrix_1f+16(r0)
 ldv v7[0], matrix_1f+24(r0)
-    ldv v7[8], matrix_1f+24(r0)
+	ldv v7[8], matrix_1f+24(r0)
 
 // M[0] * v.x
 vmudl v12, v4, v9[0h] // a_lo, b_lo ([0h] = broadcast mode 00004444, so v1.x,v1.x,v1.x,v1.x, v2.x,v2.x,v2.x,v2.x. [0] would broadcast v1.x through all lanes)

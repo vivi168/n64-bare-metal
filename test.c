@@ -238,9 +238,9 @@ static void install_interrupts(void)
 
 static void si_wait(void)
 {
-    while (*SI_STATUS & (SI_DMA_BUSY | SI_IO_BUSY)) {}
+	while (*SI_STATUS & (SI_DMA_BUSY | SI_IO_BUSY)) {}
 
-    *SI_STATUS = SI_CLEAR_INTERRUPT;
+	*SI_STATUS = SI_CLEAR_INTERRUPT;
 }
 
 void init_joypad(void)
@@ -390,39 +390,39 @@ struct Vec2f
 /*
 fill triangle
 word0
-    hi
-        24    cmd (0x8)
-        23    lmajor (0) right major (1)
-        ..19  mip count - 1 (3 bits)
-        ..16  tile desc index (3 bits)
-        ..0   YL (s11.2) (14 bits)
-    lo
-        ..16  YM (s11.2) (14 bits)
-        ..0   YH (s11.2) (14 bits)
+	hi
+		24    cmd (0x8)
+		23    lmajor (0) right major (1)
+		..19  mip count - 1 (3 bits)
+		..16  tile desc index (3 bits)
+		..0   YL (s11.2) (14 bits)
+	lo
+		..16  YM (s11.2) (14 bits)
+		..0   YH (s11.2) (14 bits)
 
 word1
-    hi
-        ..16  XL.i (s11.16) (12 bits)
-        ..0   XL.f (s11.16) (16 bits)
-    lo
-        ..16  dxLdy.i (s13.16) (14 bits)
-        ..0   dxLdy.f (s13.16) (16 bits)
+	hi
+		..16  XL.i (s11.16) (12 bits)
+		..0   XL.f (s11.16) (16 bits)
+	lo
+		..16  dxLdy.i (s13.16) (14 bits)
+		..0   dxLdy.f (s13.16) (16 bits)
 
 word2
-    hi
-        ..16  XH.i (s11.16) (12 bits)
-        ..0   XH.f (s11.16) (16 bits)
-    lo
-        ..16  dxHdy.i (s13.16) (14 bits)
-        ..0   dxHdy.f (s13.16) (16 bits)
+	hi
+		..16  XH.i (s11.16) (12 bits)
+		..0   XH.f (s11.16) (16 bits)
+	lo
+		..16  dxHdy.i (s13.16) (14 bits)
+		..0   dxHdy.f (s13.16) (16 bits)
 
 word3
-    hi
-        ..16  XM.i (s11.16) (12 bits)
-        ..0   XM.f (s11.16) (16 bits)
-    lo
-        ..16  dxMdy.i (s13.16) (14 bits)
-        ..0   dxMdy.f (s13.16) (16 bits)
+	hi
+		..16  XM.i (s11.16) (12 bits)
+		..0   XM.f (s11.16) (16 bits)
+	lo
+		..16  dxMdy.i (s13.16) (14 bits)
+		..0   dxMdy.f (s13.16) (16 bits)
 */
 // FIXME: for now assume vertex are aligned to pixel top left corner / no subpixel resolution
 void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2i v1, struct Vec2i v2, struct Vec2i v3)
@@ -670,7 +670,7 @@ void main(void)
 	{
 		enable_interrupts();
 		*MI_MASK = (1<<11) | (1<<7) | (1<<3) | (1<<1); // enable DP full sync, VI, SP, SI interrupts
-						      // FIXME: use some defines...
+							  						   // FIXME: use some defines...
 	}
 
 	// RSP test
