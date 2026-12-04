@@ -253,7 +253,13 @@ void init_joypad(void)
 	si_wait();
 }
 
-extern volatile uint32_t si_done;
+// https://docs.kernel.org/process/volatile-considered-harmful.html
+// optimization barrier, so we can avoid volatile
+#define barrier() asm volatile("" ::: "memory")
+#define READ_ONCE(var) (*((volatile typeof(var) *)(&(var))))
+#define WRITE_ONCE(var, val) (*((volatile typeof(val) *)(&(var))) = (val))
+
+extern uint32_t si_done;
 
 // TODO: struct to hold all of these:
 static union JoyState prevBtnState;
@@ -263,8 +269,8 @@ static union JoyState buttonsPressed;
 
 void poll_joypad(void)
 {
-	if (si_done) {
-		si_done = 0;
+	if (READ_ONCE(si_done)) {
+		WRITE_ONCE(si_done, 0);
 
 		// PIF_JoyState is written via DMA so we must read the uncached memory address
 		// FIXME: invalidate d-cache line instead of this pointer gymnastic?
