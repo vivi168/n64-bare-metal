@@ -16,20 +16,3 @@ n64_header:
 
 .section .n64_boot, "a", @progbits
 .incbin "BOOTCODE.BIN"
-
-.section .rodata
-.balign 16
-
-.global rsp_test_code_start
-.global rsp_test_code_end
-.global rsp_test_data_start
-.global rsp_test_data_end
-
-rsp_test_code_start:
-.incbin "build/rsp_test.bin"
-.balign 16
-rsp_test_code_end:
-rsp_test_data_start:
-.incbin "build/rsp_test_data.bin"
-.balign 16
-rsp_test_data_end:

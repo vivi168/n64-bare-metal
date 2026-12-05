@@ -1,5 +1,5 @@
 .rsp
-.create "build/rsp_test.bin", 0
+.create "build/rsp_test_code.bin", 0
 
 .org 0
 

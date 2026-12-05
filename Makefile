@@ -8,12 +8,19 @@ CFLAGS  += -ffreestanding -fno-builtin -fno-pic -mno-abicalls -G0
 CFLAGS  += -g -Wall -Wextra
 LDFLAGS := -T n64.ld
 
-BUILD	:= build
-ROM	:= $(BUILD)/homebrew.z64
-C_OBJS	:= $(BUILD)/test.o $(BUILD)/linalg.o $(BUILD)/interrupt.o
-S_OBJS	:= $(BUILD)/n64_header.S.o $(BUILD)/boot.S.o $(BUILD)/math.S.o $(BUILD)/interrupt.S.o
-OBJS	:= $(C_OBJS) $(S_OBJS)
-RSP	:= $(BUILD)/rsp_test.bin $(BUILD)/rsp_test_data.bin
+BUILD  := build
+ROM    := $(BUILD)/homebrew.z64
+
+C_SRCS := interrupt.c linalg.c test.c
+S_SRCS := boot.S interrupt.S math.S n64_header.S rsp.S
+RSP_SRCS := rsp_test.asm
+
+C_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(C_SRCS))
+S_OBJS := $(patsubst %.S,$(BUILD)/%.S.o,$(S_SRCS))
+OBJS   := $(C_OBJS) $(S_OBJS)
+
+RSP_CODE := $(patsubst %.asm,$(BUILD)/%_code.bin,$(RSP_SRCS))
+RSP_DATA := $(patsubst %.asm,$(BUILD)/%_data.bin,$(RSP_SRCS))
 
 .PHONY: all clean
 all: $(ROM)
@@ -21,12 +28,12 @@ all: $(ROM)
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/rsp_test.bin: rsp_test.asm | $(BUILD)
+$(BUILD)/%_code.bin: %.asm | $(BUILD)
 	$(ARMIPS) $<
 
-$(BUILD)/rsp_test_data.bin: $(BUILD)/rsp_test.bin
+$(BUILD)/%_data.bin: $(BUILD)/%_code.bin
 
-$(BUILD)/n64_header.S.o: $(RSP)
+$(BUILD)/rsp.S.o: $(RSP_CODE) $(RSP_DATA)
 
 $(BUILD)/%.S.o: %.S | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
