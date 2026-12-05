@@ -26,19 +26,6 @@ static struct
 	uint32_t frontBufferIdx;
 } g_Swapchain;
 
-extern uint32_t vi_count;
-extern uint32_t dp_count;
-
-static void DPCallback(void)
-{
-	dp_count++;
-}
-
-static void VICallback(void)
-{
-	vi_count++;
-}
-
 static void InitVI(void)
 {
 	uint32_t status =
@@ -65,6 +52,31 @@ static void InitVI(void)
 	*VI_Y_SCALE = 1024; // Y_SCALE=1 (2.10 format)
 }
 
+extern uint32_t vi_count;
+extern uint32_t dp_count;
+
+static void DPCallback(void)
+{
+	dp_count++;
+
+	if (g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state == FB_PENDING) {
+		g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state = FB_QUEUED;
+	}
+}
+
+static void VICallback(void)
+{
+	vi_count++;
+
+	if (g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state == FB_QUEUED) {
+		g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].state = FB_RETIRED;
+		g_Swapchain.backBufferIdx ^= 1;
+		g_Swapchain.frontBufferIdx ^= 1;
+		g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].state = FB_DISPLAYED;
+
+		*VI_ORIGIN = KSEG1ADDR(g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels);
+	}
+}
 
 void Swapchain_Init(void)
 {
@@ -85,8 +97,7 @@ void Swapchain_Init(void)
 
 void* Swapchain_AcquireNextImage(uint32_t* backBufferIdx)
 {
-	/*
-	while (READ_ONCE(g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state) != FB_RETIRED) {
+	while (g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state != FB_RETIRED) {
 		barrier();
 	}
 
@@ -94,11 +105,6 @@ void* Swapchain_AcquireNextImage(uint32_t* backBufferIdx)
 	g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state = FB_ACQUIRED;
 
 	return (void*)g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].pixels;
-	*/
-	// FIXME: before swapping buffer in interrupts first ensure everything is wired properly
-	*backBufferIdx = g_Swapchain.frontBufferIdx;
-
-	return (void*)g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels;
 }
 
 void Swapchain_Present(void)

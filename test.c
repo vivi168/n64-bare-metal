@@ -561,12 +561,6 @@ void main(void)
 	uint32_t backBufferIdx;
 
 	for (;;) {
-		//wait_vblank();
-		// TODO: proper swap chain mechanism
-		wait_scanline(2);
-
-		void* colorImage = Swapchain_AcquireNextImage(&backBufferIdx);
-
 		poll_joypad();
 
 		if (buttonsHeld.d_up) {
@@ -604,32 +598,64 @@ void main(void)
 
 		// hardcode some RDP commands
 		{
-			static _Alignas(8) uint32_t command_buffer[] = {
-				0x2D000000, 0x005003c0, // Set_Scissor
-				0x2f300000, 0x00000000, // Set_Other_Modes. bit 52-53 = cycle type
-				0x00000000, 0x00000000, // Set_Color_Image (placeholder)
-				0x37000000, 0xf83ff83f, // Set_Fill_Color
-				0x364fc3bc, 0x00000000, // Fill_Rectangle
+			// FIXME:
+			static _Alignas(16) uint32_t command_buffers[2][36] = {
+				{
+					0x2D000000, 0x005003c0, // Set_Scissor
+					0x2f300000, 0x00000000, // Set_Other_Modes. bit 52-53 = cycle type
+					0x00000000, 0x00000000, // Set_Color_Image (placeholder)
+					0x37000000, 0xf83ff83f, // Set_Fill_Color
+					0x364fc3bc, 0x00000000, // Fill_Rectangle
 
-				// left major
-				0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					// left major
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
 
-				// right major
-				0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					// right major
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
 
-				0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-				0x00000000, 0x00000000, // Fill_Rectangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Rectangle placeholder (NOOP)
 
-				0x29000000, 0x00000000, // Sync_Full
+					0x29000000, 0x00000000, // Sync_Full
+				},
+				{
+					0x2D000000, 0x005003c0, // Set_Scissor
+					0x2f300000, 0x00000000, // Set_Other_Modes. bit 52-53 = cycle type
+					0x00000000, 0x00000000, // Set_Color_Image (placeholder)
+					0x37000000, 0xf83ff83f, // Set_Fill_Color
+					0x364fc3bc, 0x00000000, // Fill_Rectangle
+
+					// left major
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+
+					// right major
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+
+					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
+					0x00000000, 0x00000000, // Fill_Rectangle placeholder (NOOP)
+
+					0x29000000, 0x00000000, // Sync_Full
+				}
 			};
+
+			void* colorImage = Swapchain_AcquireNextImage(&backBufferIdx);
+			uint32_t* command_buffer = command_buffers[backBufferIdx];
 
 			RDP_SetColorImage(&command_buffer[4], 0, 2, 320, PHYSADDR(colorImage));
 			RDP_SetFillColor(&command_buffer[10], 0xff, 0x80, 0x40);
@@ -648,8 +674,9 @@ void main(void)
 			RDP_SetFillColor(&command_buffer[30], 0x4a, 0x73, 0xd5);
 			RDP_FillRectangle(&command_buffer[32], rx, ry, rw, rh);
 
+			Swapchain_Present();
 			*DPC_START = PHYSADDR(command_buffer);
-			*DPC_END = PHYSADDR(command_buffer) + sizeof(command_buffer);
+			*DPC_END = PHYSADDR(command_buffer) + sizeof(command_buffers[backBufferIdx]);
 		}
 	}
 }
