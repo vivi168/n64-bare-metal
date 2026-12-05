@@ -270,7 +270,7 @@ static union JoyState buttonsPressed;
 void poll_joypad(void)
 {
 	if (READ_ONCE(si_done)) {
-		WRITE_ONCE(si_done, 0);
+		WRITE_ONCE(si_done, (uint32_t)0);
 
 		// PIF_JoyState is written via DMA so we must read the uncached memory address
 		// FIXME: invalidate d-cache line instead of this pointer gymnastic?
