@@ -11,7 +11,7 @@ LDFLAGS := -T n64.ld
 BUILD  := build
 ROM    := $(BUILD)/homebrew.z64
 
-C_SRCS := interrupt.c linalg.c test.c
+C_SRCS := interrupt.c linalg.c test.c swapchain.c
 S_SRCS := boot.S interrupt.S math.S n64_header.S rsp.S
 RSP_SRCS := rsp_test.asm
 

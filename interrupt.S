@@ -174,7 +174,7 @@ vi_isr:
 	lui $k1, 0xa440
 	sw $zero, 0x10($k1) /* 0xa440_0010 VI_V_CURRENT_LINE */
 
-	jal vi_callback
+	jal VIHandler
 	nop
 
 	b end_inthandler
@@ -185,7 +185,7 @@ dp_isr:
 	li $k0, (1<<11)
 	sw $k0, 0x0($k1) /* 0x0430_0000 MI_MODE */
 
-	jal dp_callback
+	jal DPHandler
 	nop
 
 	b end_inthandler

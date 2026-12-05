@@ -2,15 +2,25 @@
 
 #include "interrupt.h"
 
-extern uint32_t vi_count;
-extern uint32_t dp_count;
+static InterruptCallback g_DPCallback;
+static InterruptCallback g_VICallback;
 
-void vi_callback(void)
+void DPHandler(void)
 {
-	vi_count++;
+	g_DPCallback();
 }
 
-void dp_callback(void)
+void VIHandler(void)
 {
-	dp_count++;
+	g_VICallback();
+}
+
+void RegisterDPCallback(InterruptCallback cb)
+{
+	g_DPCallback = cb;
+}
+
+void RegisterVICallback(InterruptCallback cb)
+{
+	g_VICallback = cb;
 }

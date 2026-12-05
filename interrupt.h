@@ -2,7 +2,12 @@
 
 #ifndef __ASSEMBLER__
 
-void vi_callback(void);
-void dp_callback(void);
+typedef void (*InterruptCallback)(void);
+
+void DPHandler(void);
+void VIHandler(void);
+
+void RegisterDPCallback(InterruptCallback cb);
+void RegisterVICallback(InterruptCallback cb);
 
 #endif
