@@ -598,7 +598,8 @@ void main(void)
 
 		// hardcode some RDP commands
 		{
-			// FIXME:
+			// FIXME: we don't actually need 2 command buffers as of now,
+			// because we stall until the previous frame work is done...
 			static _Alignas(16) uint32_t command_buffers[2][36] = {
 				{
 					0x2D000000, 0x005003c0, // Set_Scissor

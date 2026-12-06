@@ -97,6 +97,9 @@ void Swapchain_Init(void)
 
 void* Swapchain_AcquireNextImage(uint32_t* backBufferIdx)
 {
+	// FIXME: with how/where backBufferIdx changes, this function actually waits
+	// for the previous frame to finish. need to think about proper frame buffering...
+	// need to find a way to know which buffer we're done rendering in DP int handler?
 	while (g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state != FB_RETIRED) {
 		barrier();
 	}
