@@ -24,3 +24,10 @@ ceilf:
 absf:
 	jr $ra
 	abs.s $f0, $f12
+
+.global roundf
+.type roundf, @function
+roundf:
+	round.w.s $f12, $f12
+	jr $ra
+	cvt.s.w $f0, $f12

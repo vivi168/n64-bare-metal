@@ -3,6 +3,7 @@
 #include <float.h> // FLT_MIN
 
 #include "n64.h"
+#include "math.h"
 #include "linalg.h"
 #include "swapchain.h"
 
@@ -393,10 +394,6 @@ void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2i v1, struct Vec2i v2,
 	p[7] = word3_lo;
 }
 
-extern float absf(float x);
-extern float floorf(float x);
-extern float ceilf(float x);
-
 static inline uint32_t f_to_s11_2(float x)
 {
 	int32_t v = (int32_t)floorf(x * 4.f);
@@ -496,9 +493,10 @@ void RDP_SetColorImage(uint32_t* cmd_list_dest, uint8_t format, uint8_t size, ui
 
 // FPU test
 float ronre(float i, float j, float k) {
-	*(volatile float*)(KSEG1ADDR(ISSOU)+4) = absf(i);
-	*(volatile float*)(KSEG1ADDR(ISSOU)+8) = floorf(j);
-	*(volatile float*)(KSEG1ADDR(ISSOU)+12) = ceilf(k);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+4) = sinf(k);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+8) = cosf(k);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+12) = sinf(i);
+	*(volatile float*)(KSEG1ADDR(ISSOU)+16) = cosf(j);
 
 	return i * j;
 }
@@ -522,8 +520,8 @@ void main(void)
 	const uint32_t rw = 32 - 1;
 	const uint32_t rh = 32 - 1;
 
-	float rire = ronre(-13.37f, -26.52f, -14.1f);
-	*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
+	float rire = ronre(1.0, 1.57079637f, 100.0f);
+	//*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
 
 	Mat4x4f loul = {
 		{-104.23835598f,  155.53421204f,  -40.48003656f,  -55.68675094f},
