@@ -2,6 +2,14 @@
 
 #include <stdint.h>
 
+#define LINALG_PI      3.141592654f
+#define LINALG_2PI     6.283185307f
+#define LINALG_1DIVPI  0.318309886f
+#define LINALG_1DIV2PI 0.159154943f
+#define LINALG_PIDIV2  1.570796327f
+#define LINALG_PIDIV4  0.785398163f
+
+typedef float Vec3f[3];
 typedef float Vec4f[4];
 // for use on the cpu
 // row major
@@ -14,5 +22,41 @@ struct Mat4x4s {
 	uint16_t f[4][4];
 };
 
-// convert float to s15_16 and transpose
-void mat4x4f_to_s(Mat4x4f m, struct Mat4x4s* out);
+// RSP: convert float to s15_16 and transpose
+void Mat4x4f2s(Mat4x4f m, struct Mat4x4s* out);
+
+// Vector
+void Vec4f_Cross3(const Vec4f v1, const Vec4f v2, Vec4f out);
+float Vec4f_Dot3(const Vec4f v1, const Vec4f v2);
+float Vec4f_Length3(const Vec4f v);
+void Vec4f_Normalize3(const Vec4f v, Vec4f out);
+
+void Vec4f_MergeXY(const Vec4f v1, const Vec4f v2, Vec4f out);
+void Vec4f_MergeZW(const Vec4f v1, const Vec4f v2, Vec4f out);
+
+void Vec4f_Add(const Vec4f v1, const Vec4f v2, Vec4f out);
+void Vec4f_Subtract(const Vec4f v1, const Vec4f v2, Vec4f out);
+void Vec4f_Multiply(const Vec4f v1, const Vec4f v2, Vec4f out);
+void Vec4f_Negate(const Vec4f v, Vec4f out);
+
+// Quaternion
+void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out);
+
+// Matrix
+void Mat4x4f_AffineTransformation(const float scale, const Vec4f rotationOrigin, const Vec4f rotationQuat, const Vec4f translation, Mat4x4f out);
+void Mat4x4f_Multiply(const Mat4x4f m1, const Mat4x4f m2, Mat4x4f out);
+
+void Mat4x4f_Identity(Mat4x4f out);
+void Mat4x4f_RotationX(float angle, Mat4x4f out);
+void Mat4x4f_RotationY(float angle, Mat4x4f out);
+void Mat4x4f_RotationZ(float angle, Mat4x4f out);
+void Mat4x4f_RotationQuaternion(const Vec4f quat, Mat4x4f out);
+void Mat4x4f_Scaling(float scale, Mat4x4f out);
+void Mat4x4f_Translation(float x, float y, float z, Mat4x4f out);
+void Mat4x4f_Transpose(const Mat4x4f m, Mat4x4f out);
+
+void Mat4x4f_LookToRH(const Vec4f eyePosition, const Vec4f eyeDirection, const Vec4f upDirection, Mat4x4f out);
+void Mat4x4f_PerspectiveFovRH(float fovAngleY, float aspectRatio, float nearZ, float farZ, Mat4x4f out);
+
+// Scalar
+void Scalar_SinCos(float* sinOut, float* cosOut, float x);

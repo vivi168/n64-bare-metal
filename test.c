@@ -501,7 +501,43 @@ float ronre(float i, float j, float k) {
 	return i * j;
 }
 
-static struct Mat4x4s issoufle;
+void LinalgTest()
+{
+	static _Alignas(16) Mat4x4f projection;
+	Mat4x4f_PerspectiveFovRH(45.f * (LINALG_PI / 180.f), 1920.f/1080.f, 0.1f, 1000.f, projection);
+
+	static _Alignas(16) Mat4x4f tp;
+	Mat4x4f_Transpose(projection, tp);
+
+	{
+		const Vec4f worldUp = { 0.f, 1.f, 0.f, 0.f };
+
+		float m_Yaw = -4.931874;
+		float m_Pitch = -0.154;
+
+		const float r = cosf(m_Pitch);
+		Vec4f front = { sinf(m_Yaw) * r, sinf(m_Pitch), cosf(m_Yaw) * r, 0.f };
+		Vec4f_Normalize3(front, front);
+		Vec4f position =  { -76.466148f, 23.227554f, 10.f, -24.173761f };
+
+		static _Alignas(16) Mat4x4f lookToRH;
+		Mat4x4f_LookToRH(position, front, worldUp, lookToRH);
+	}
+
+	{
+		float scale = 5.f;
+		Vec4f transVector = { 13.f, 37.f, -150.f, 0.f };
+		static _Alignas(16) Vec4f q;
+		Quat_RotationRollPitchYaw(0.1337f, LINALG_PIDIV2, -19.92f, q);
+		Vec4f zero = { 15.f, 10.f, 0.f, 0.f };
+
+		static _Alignas(16) Mat4x4f res;
+		Mat4x4f_AffineTransformation(scale, zero, q, transVector, res);
+
+		static _Alignas(16) struct Mat4x4s issoufle;
+		Mat4x4f2s(res, &issoufle);
+	}
+}
 
 void main(void)
 {
@@ -523,13 +559,7 @@ void main(void)
 	float rire = ronre(1.0, 1.57079637f, 100.0f);
 	//*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
 
-	Mat4x4f loul = {
-		{-104.23835598f,  155.53421204f,  -40.48003656f,  -55.68675094f},
-		{-136.0428297f ,  -47.55138103f, -151.85314727f,  -71.60573503f},
-		{  62.73219642f,  -30.11358951f,  -62.44864206f, -170.26666431f},
-		{ -49.68748469f,  -11.25430852f,   51.35548335f,  130.56244241f},
-	};
-	mat4x4f_to_s(loul, &issoufle);
+	LinalgTest();
 
 	{
 		enable_interrupts();

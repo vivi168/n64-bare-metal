@@ -31,3 +31,9 @@ roundf:
 	round.w.s $f12, $f12
 	jr $ra
 	cvt.s.w $f0, $f12
+
+.global sqrtf
+.type sqrtf, @function
+sqrtf:
+	j $ra
+	sqrt.s  $f0, $f12
