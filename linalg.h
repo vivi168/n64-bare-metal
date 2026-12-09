@@ -59,4 +59,4 @@ void Mat4x4f_LookToRH(const Vec4f eyePosition, const Vec4f eyeDirection, const V
 void Mat4x4f_PerspectiveFovRH(float fovAngleY, float aspectRatio, float nearZ, float farZ, Mat4x4f out);
 
 // Scalar
-void Scalar_SinCos(float* sinOut, float* cosOut, float x);
+void Scalar_SinCos(float x, float* sinOut, float* cosOut);

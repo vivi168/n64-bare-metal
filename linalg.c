@@ -1,4 +1,4 @@
-// Mostly a copy of DirectXMath routines
+// Mostly a copy of a few DirectXMath routines
 #include "linalg.h"
 #include "math.h"
 
@@ -126,7 +126,7 @@ void Vec4f_Multiply(const Vec4f v1, const Vec4f v2, Vec4f out)
 	out[3] = v1[3] * v2[3];
 }
 
-void Scalar_SinCos(float* sinOut, float* cosOut, float x)
+void Scalar_SinCos(float x, float* sinOut, float* cosOut)
 {
 	// Map x to y in [-pi,pi], x = 2*pi*quotient + remainder.
 	float quotient = LINALG_1DIV2PI * x;
@@ -194,7 +194,7 @@ void Mat4x4f_PerspectiveFovRH(float fovAngleY, float aspectRatio, float nearZ, f
 {
 	float sinFov;
 	float cosFov;
-	Scalar_SinCos(&sinFov, &cosFov, 0.5f * fovAngleY);
+	Scalar_SinCos(0.5f * fovAngleY, &sinFov, &cosFov);
 
 	float height = cosFov / sinFov;
 	float width  = height / aspectRatio;
@@ -225,7 +225,7 @@ void Mat4x4f_RotationX(float angle, Mat4x4f out)
 {
 	float sinAngle;
 	float cosAngle;
-	Scalar_SinCos(&sinAngle, &cosAngle, angle);
+	Scalar_SinCos(angle, &sinAngle, &cosAngle);
 
 	out[0][0] = 1.0f;
 	out[0][1] = 0.0f;
@@ -252,7 +252,7 @@ void Mat4x4f_RotationY(float angle, Mat4x4f out)
 {
 	float sinAngle;
 	float cosAngle;
-	Scalar_SinCos(&sinAngle, &cosAngle, angle);
+	Scalar_SinCos(angle, &sinAngle, &cosAngle);
 
 	out[0][0] = cosAngle;
 	out[0][1] = 0.0f;
@@ -279,7 +279,7 @@ void Mat4x4f_RotationZ(float angle, Mat4x4f out)
 {
 	float sinAngle;
 	float cosAngle;
-	Scalar_SinCos(&sinAngle, &cosAngle, angle);
+	Scalar_SinCos(angle, &sinAngle, &cosAngle);
 
 	out[0][0] = cosAngle;
 	out[0][1] = sinAngle;
