@@ -1,33 +1,6 @@
-// Mostly a copy of a few DirectXMath routines
+// Mostly a copy of (a few) DirectXMath routines
 #include "linalg.h"
 #include "math.h"
-
-void Mat4x4f2s(Mat4x4f m, struct Mat4x4s* out)
-{
-	int32_t* oi = (int32_t *)out->i;
-	int32_t* of = (int32_t *)out->f;
-
-	for (int i = 0; i < 4; i++) {
-		int32_t a = (int32_t)(m[0][i] * 65536.0f);
-		int32_t b = (int32_t)(m[1][i] * 65536.0f);
-		int32_t c = (int32_t)(m[2][i] * 65536.0f);
-		int32_t d = (int32_t)(m[3][i] * 65536.0f);
-
-		*(oi++) = (a & 0xffff0000) | ((b >> 16) & 0xffff);
-		*(oi++) = (c & 0xffff0000) | ((d >> 16) & 0xffff);
-		*(of++) = ((a << 16) & 0xffff0000) | (b & 0xffff);
-		*(of++) = ((c << 16) & 0xffff0000) | (d & 0xffff);
-	}
-}
-
-// Ok in place
-void Vec4f_Negate(const Vec4f v, Vec4f out)
-{
-	out[0] = -v[0];
-	out[1] = -v[1];
-	out[2] = -v[2];
-	out[3] = -v[3];
-}
 
 void Vec4f_Cross3(const Vec4f v1, const Vec4f v2, Vec4f out)
 {
@@ -49,14 +22,13 @@ float Vec4f_Length3(const Vec4f v)
 	return sqrtf(result);
 }
 
-// ok in place
+// Ok in place
 void Vec4f_Normalize3(const Vec4f v, Vec4f out)
 {
 	float length = Vec4f_Length3(v);
 
 	// Prevent divide by zero
-	if (length > 0)
-	{
+	if (length > 0) {
 		length = 1.0f / length;
 	}
 
@@ -80,26 +52,6 @@ void Vec4f_MergeZW(const Vec4f v1, const Vec4f v2, Vec4f out)
 	out[1] = v2[2];
 	out[2] = v1[3];
 	out[3] = v2[3];
-}
-
-void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out)
-{
-	const float halfpitch = pitch * 0.5f;
-	float cp = cosf(halfpitch);
-	float sp = sinf(halfpitch);
-
-	const float halfyaw = yaw * 0.5f;
-	float cy = cosf(halfyaw);
-	float sy = sinf(halfyaw);
-
-	const float halfroll = roll * 0.5f;
-	float cr = cosf(halfroll);
-	float sr = sinf(halfroll);
-
-	out[0] = cr * sp * cy + sr * cp * sy;
-	out[1] = cr * cp * sy - sr * sp * cy;
-	out[2] = sr * cp * cy - cr * sp * sy;
-	out[3] = cr * cp * cy + sr * sp * sy;
 }
 
 void Vec4f_Add(const Vec4f v1, const Vec4f v2, Vec4f out)
@@ -126,45 +78,110 @@ void Vec4f_Multiply(const Vec4f v1, const Vec4f v2, Vec4f out)
 	out[3] = v1[3] * v2[3];
 }
 
-void Scalar_SinCos(float x, float* sinOut, float* cosOut)
+// Ok in place
+void Vec4f_Negate(const Vec4f v, Vec4f out)
 {
-	// Map x to y in [-pi,pi], x = 2*pi*quotient + remainder.
-	float quotient = LINALG_1DIV2PI * x;
-	if (x >= 0.0f)
-	{
-		quotient = (float)((int32_t)(quotient + 0.5f));
-	}
-	else
-	{
-		quotient = (float)((int32_t)(quotient - 0.5f));
-	}
-	float y = x - LINALG_2PI * quotient;
+	out[0] = -v[0];
+	out[1] = -v[1];
+	out[2] = -v[2];
+	out[3] = -v[3];
+}
 
-	// Map y to [-pi/2,pi/2] with sin(y) = sin(x).
-	float sign;
-	if (y > LINALG_PIDIV2)
-	{
-		y = LINALG_PI - y;
-		sign = -1.0f;
-	}
-	else if (y < -LINALG_PIDIV2)
-	{
-		y = -LINALG_PI - y;
-		sign = -1.0f;
-	}
-	else
-	{
-		sign = +1.0f;
-	}
+void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out)
+{
+	const float halfpitch = pitch * 0.5f;
+	float cp = cosf(halfpitch);
+	float sp = sinf(halfpitch);
 
-	float yy = y * y;
+	const float halfyaw = yaw * 0.5f;
+	float cy = cosf(halfyaw);
+	float sy = sinf(halfyaw);
 
-	// 11-degree minimax approximation
-	*sinOut = (((((-2.3889859e-08f * yy + 2.7525562e-06f) * yy - 0.00019840874f) * yy + 0.0083333310f) * yy - 0.16666667f) * yy + 1.0f) * y;
+	const float halfroll = roll * 0.5f;
+	float cr = cosf(halfroll);
+	float sr = sinf(halfroll);
 
-	// 10-degree minimax approximation
-	float p = ((((-2.6051615e-07f * yy + 2.4760495e-05f) * yy - 0.0013888378f) * yy + 0.041666638f) * yy - 0.5f) * yy + 1.0f;
-	*cosOut = sign * p;
+	out[0] = cr * sp * cy + sr * cp * sy;
+	out[1] = cr * cp * sy - sr * sp * cy;
+	out[2] = sr * cp * cy - cr * sp * sy;
+	out[3] = cr * cp * cy + sr * sp * sy;
+}
+
+void Mat4x4f2s(Mat4x4f m, struct Mat4x4s* out)
+{
+	int32_t* oi = (int32_t *)out->i;
+	int32_t* of = (int32_t *)out->f;
+
+	for (int i = 0; i < 4; i++) {
+		int32_t a = (int32_t)(m[0][i] * 65536.0f);
+		int32_t b = (int32_t)(m[1][i] * 65536.0f);
+		int32_t c = (int32_t)(m[2][i] * 65536.0f);
+		int32_t d = (int32_t)(m[3][i] * 65536.0f);
+
+		*(oi++) = (a & 0xffff0000) | ((b >> 16) & 0xffff);
+		*(oi++) = (c & 0xffff0000) | ((d >> 16) & 0xffff);
+		*(of++) = ((a << 16) & 0xffff0000) | (b & 0xffff);
+		*(of++) = ((c << 16) & 0xffff0000) | (d & 0xffff);
+	}
+}
+
+void Mat4x4f_AffineTransformation(const float scale, const Vec4f rotationOrigin, const Vec4f rotationQuat, const Vec4f translation, Mat4x4f out)
+{
+	// m = scalingMat * Inverse(rotationOriginMat) * rotationMat * rotationOriginMat * translationMat;
+
+	Mat4x4f scalingMat;
+	Mat4x4f_Scaling(scale, scalingMat);
+
+	Mat4x4f rotationMat;
+	Mat4x4f_RotationQuaternion(rotationQuat, rotationMat);
+
+	Vec4f rotationOriginVec = { rotationOrigin[0], rotationOrigin[1], rotationOrigin[2], 0.0f };
+	Vec4f translationVec = { translation[0], translation[1], translation[2], 0.0f };
+
+	Vec4f_Subtract(scalingMat[3], rotationOriginVec, scalingMat[3]);
+	Mat4x4f_Multiply(scalingMat, rotationMat, out);
+	Vec4f_Add(out[3], rotationOriginVec, out[3]);
+	Vec4f_Add(out[3], translationVec, out[3]);
+}
+
+void Mat4x4f_Multiply(const Mat4x4f m1, const Mat4x4f m2, Mat4x4f out)
+{
+	// row 1
+	float x = m1[0][0];
+	float y = m1[0][1];
+	float z = m1[0][2];
+	float w = m1[0][3];
+	out[0][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
+	out[0][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
+	out[0][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
+	out[0][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
+	// row 2
+	x = m1[1][0];
+	y = m1[1][1];
+	z = m1[1][2];
+	w = m1[1][3];
+	out[1][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
+	out[1][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
+	out[1][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
+	out[1][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
+	// row 3
+	x = m1[2][0];
+	y = m1[2][1];
+	z = m1[2][2];
+	w = m1[2][3];
+	out[2][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
+	out[2][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
+	out[2][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
+	out[2][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
+	// row 4
+	x = m1[3][0];
+	y = m1[3][1];
+	z = m1[3][2];
+	w = m1[3][3];
+	out[3][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
+	out[3][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
+	out[3][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
+	out[3][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
 }
 
 void Mat4x4f_Identity(Mat4x4f out)
@@ -188,37 +205,6 @@ void Mat4x4f_Identity(Mat4x4f out)
 	out[3][1] = 0.0f;
 	out[3][2] = 0.0f;
 	out[3][3] = 1.0f;
-}
-
-void Mat4x4f_PerspectiveFovRH(float fovAngleY, float aspectRatio, float nearZ, float farZ, Mat4x4f out)
-{
-	float sinFov;
-	float cosFov;
-	Scalar_SinCos(0.5f * fovAngleY, &sinFov, &cosFov);
-
-	float height = cosFov / sinFov;
-	float width  = height / aspectRatio;
-	float range = farZ / (nearZ - farZ);
-
-	out[0][0] = width;
-	out[0][1] = 0.0f;
-	out[0][2] = 0.0f;
-	out[0][3] = 0.0f;
-
-	out[1][0] = 0.0f;
-	out[1][1] = height;
-	out[1][2] = 0.0f;
-	out[1][3] = 0.0f;
-
-	out[2][0] = 0.0f;
-	out[2][1] = 0.0f;
-	out[2][2] = range;
-	out[2][3] = -1.0f;
-
-	out[3][0] = 0.0f;
-	out[3][1] = 0.0f;
-	out[3][2] = range * nearZ;
-	out[3][3] = 0.0f;
 }
 
 void Mat4x4f_RotationX(float angle, Mat4x4f out)
@@ -302,26 +288,37 @@ void Mat4x4f_RotationZ(float angle, Mat4x4f out)
 	out[3][3] = 1.0f;
 }
 
-void Mat4x4f_Translation(float x, float y, float z, Mat4x4f out)
+void Mat4x4f_RotationQuaternion(const Vec4f quat, Mat4x4f out)
 {
-	out[0][0] = 1.0f;
-	out[0][1] = 0.0f;
-	out[0][2] = 0.0f;
-	out[0][3] = 0.0f;
+	float qx = quat[0];
+	float qxx = qx * qx;
 
-	out[1][0] = 0.0f;
-	out[1][1] = 1.0f;
-	out[1][2] = 0.0f;
-	out[1][3] = 0.0f;
+	float qy = quat[1];
+	float qyy = qy * qy;
 
-	out[2][0] = 0.0f;
-	out[2][1] = 0.0f;
-	out[2][2] = 1.0f;
-	out[2][3] = 0.0f;
+	float qz = quat[2];
+	float qzz = qz * qz;
 
-	out[3][0] = x;
-	out[3][1] = y;
-	out[3][2] = z;
+	float qw = quat[3];
+
+	out[0][0] = 1.f - 2.f * qyy - 2.f * qzz;
+	out[0][1] = 2.f * qx * qy + 2.f * qz * qw;
+	out[0][2] = 2.f * qx * qz - 2.f * qy * qw;
+	out[0][3] = 0.f;
+
+	out[1][0] = 2.f * qx * qy - 2.f * qz * qw;
+	out[1][1] = 1.f - 2.f * qxx - 2.f * qzz;
+	out[1][2] = 2.f * qy * qz + 2.f * qx * qw;
+	out[1][3] = 0.f;
+
+	out[2][0] = 2.f * qx * qz + 2.f * qy * qw;
+	out[2][1] = 2.f * qy * qz - 2.f * qx * qw;
+	out[2][2] = 1.f - 2.f * qxx - 2.f * qyy;
+	out[2][3] = 0.f;
+
+	out[3][0] = 0.f;
+	out[3][1] = 0.f;
+	out[3][2] = 0.f;
 	out[3][3] = 1.0f;
 }
 
@@ -345,6 +342,29 @@ void Mat4x4f_Scaling(float scale, Mat4x4f out)
 	out[3][0] = 0.0f;
 	out[3][1] = 0.0f;
 	out[3][2] = 0.0f;
+	out[3][3] = 1.0f;
+}
+
+void Mat4x4f_Translation(float x, float y, float z, Mat4x4f out)
+{
+	out[0][0] = 1.0f;
+	out[0][1] = 0.0f;
+	out[0][2] = 0.0f;
+	out[0][3] = 0.0f;
+
+	out[1][0] = 0.0f;
+	out[1][1] = 1.0f;
+	out[1][2] = 0.0f;
+	out[1][3] = 0.0f;
+
+	out[2][0] = 0.0f;
+	out[2][1] = 0.0f;
+	out[2][2] = 1.0f;
+	out[2][3] = 0.0f;
+
+	out[3][0] = x;
+	out[3][1] = y;
+	out[3][2] = z;
 	out[3][3] = 1.0f;
 }
 
@@ -412,95 +432,66 @@ void Mat4x4f_LookToRH(const Vec4f eyePosition, const Vec4f eyeDirection, const V
 	out[3][3] = 1.0f;
 }
 
-void Mat4x4f_RotationQuaternion(const Vec4f quat, Mat4x4f out)
+void Mat4x4f_PerspectiveFovRH(float fovAngleY, float aspectRatio, float nearZ, float farZ, Mat4x4f out)
 {
-	float qx = quat[0];
-	float qxx = qx * qx;
+	float sinFov;
+	float cosFov;
+	Scalar_SinCos(0.5f * fovAngleY, &sinFov, &cosFov);
 
-	float qy = quat[1];
-	float qyy = qy * qy;
+	float height = cosFov / sinFov;
+	float width  = height / aspectRatio;
+	float range = farZ / (nearZ - farZ);
 
-	float qz = quat[2];
-	float qzz = qz * qz;
+	out[0][0] = width;
+	out[0][1] = 0.0f;
+	out[0][2] = 0.0f;
+	out[0][3] = 0.0f;
 
-	float qw = quat[3];
+	out[1][0] = 0.0f;
+	out[1][1] = height;
+	out[1][2] = 0.0f;
+	out[1][3] = 0.0f;
 
-	out[0][0] = 1.f - 2.f * qyy - 2.f * qzz;
-	out[0][1] = 2.f * qx * qy + 2.f * qz * qw;
-	out[0][2] = 2.f * qx * qz - 2.f * qy * qw;
-	out[0][3] = 0.f;
+	out[2][0] = 0.0f;
+	out[2][1] = 0.0f;
+	out[2][2] = range;
+	out[2][3] = -1.0f;
 
-	out[1][0] = 2.f * qx * qy - 2.f * qz * qw;
-	out[1][1] = 1.f - 2.f * qxx - 2.f * qzz;
-	out[1][2] = 2.f * qy * qz + 2.f * qx * qw;
-	out[1][3] = 0.f;
-
-	out[2][0] = 2.f * qx * qz + 2.f * qy * qw;
-	out[2][1] = 2.f * qy * qz - 2.f * qx * qw;
-	out[2][2] = 1.f - 2.f * qxx - 2.f * qyy;
-	out[2][3] = 0.f;
-
-	out[3][0] = 0.f;
-	out[3][1] = 0.f;
-	out[3][2] = 0.f;
-	out[3][3] = 1.0f;
+	out[3][0] = 0.0f;
+	out[3][1] = 0.0f;
+	out[3][2] = range * nearZ;
+	out[3][3] = 0.0f;
 }
 
-void Mat4x4f_Multiply(const Mat4x4f m1, const Mat4x4f m2, Mat4x4f out)
+void Scalar_SinCos(float x, float* sinOut, float* cosOut)
 {
-	// row 1
-	float x = m1[0][0];
-	float y = m1[0][1];
-	float z = m1[0][2];
-	float w = m1[0][3];
-	out[0][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
-	out[0][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
-	out[0][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
-	out[0][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
-	// row 2
-	x = m1[1][0];
-	y = m1[1][1];
-	z = m1[1][2];
-	w = m1[1][3];
-	out[1][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
-	out[1][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
-	out[1][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
-	out[1][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
-	// row 3
-	x = m1[2][0];
-	y = m1[2][1];
-	z = m1[2][2];
-	w = m1[2][3];
-	out[2][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
-	out[2][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
-	out[2][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
-	out[2][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
-	// row 4
-	x = m1[3][0];
-	y = m1[3][1];
-	z = m1[3][2];
-	w = m1[3][3];
-	out[3][0] = (m2[0][0] * x) + (m2[1][0] * y) + (m2[2][0] * z) + (m2[3][0] * w);
-	out[3][1] = (m2[0][1] * x) + (m2[1][1] * y) + (m2[2][1] * z) + (m2[3][1] * w);
-	out[3][2] = (m2[0][2] * x) + (m2[1][2] * y) + (m2[2][2] * z) + (m2[3][2] * w);
-	out[3][3] = (m2[0][3] * x) + (m2[1][3] * y) + (m2[2][3] * z) + (m2[3][3] * w);
-}
+	// Map x to y in [-pi,pi], x = 2*pi*quotient + remainder.
+	float quotient = LINALG_1DIV2PI * x;
+	if (x >= 0.0f) {
+		quotient = (float)((int32_t)(quotient + 0.5f));
+	} else {
+		quotient = (float)((int32_t)(quotient - 0.5f));
+	}
+	float y = x - LINALG_2PI * quotient;
 
-void Mat4x4f_AffineTransformation(const float scale, const Vec4f rotationOrigin, const Vec4f rotationQuat, const Vec4f translation, Mat4x4f out)
-{
-	// m = scalingMat * Inverse(rotationOriginMat) * rotationMat * rotationOriginMat * translationMat;
+	// Map y to [-pi/2,pi/2] with sin(y) = sin(x).
+	float sign;
+	if (y > LINALG_PIDIV2) {
+		y = LINALG_PI - y;
+		sign = -1.0f;
+	} else if (y < -LINALG_PIDIV2) {
+		y = -LINALG_PI - y;
+		sign = -1.0f;
+	} else {
+		sign = +1.0f;
+	}
 
-	Mat4x4f scalingMat;
-	Mat4x4f_Scaling(scale, scalingMat);
+	float yy = y * y;
 
-	Mat4x4f rotationMat;
-	Mat4x4f_RotationQuaternion(rotationQuat, rotationMat);
+	// 11-degree minimax approximation
+	*sinOut = (((((-2.3889859e-08f * yy + 2.7525562e-06f) * yy - 0.00019840874f) * yy + 0.0083333310f) * yy - 0.16666667f) * yy + 1.0f) * y;
 
-	Vec4f rotationOriginVec = { rotationOrigin[0], rotationOrigin[1], rotationOrigin[2], 0.0f };
-	Vec4f translationVec = { translation[0], translation[1], translation[2], 0.0f };
-
-	Vec4f_Subtract(scalingMat[3], rotationOriginVec, scalingMat[3]);
-	Mat4x4f_Multiply(scalingMat, rotationMat, out);
-	Vec4f_Add(out[3], rotationOriginVec, out[3]);
-	Vec4f_Add(out[3], translationVec, out[3]);
+	// 10-degree minimax approximation
+	float p = ((((-2.6051615e-07f * yy + 2.4760495e-05f) * yy - 0.0013888378f) * yy + 0.041666638f) * yy - 0.5f) * yy + 1.0f;
+	*cosOut = sign * p;
 }

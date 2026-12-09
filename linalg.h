@@ -22,9 +22,6 @@ struct Mat4x4s {
 	uint16_t f[4][4];
 };
 
-// RSP: convert float to s15_16 and transpose
-void Mat4x4f2s(Mat4x4f m, struct Mat4x4s* out);
-
 // Vector
 void Vec4f_Cross3(const Vec4f v1, const Vec4f v2, Vec4f out);
 float Vec4f_Dot3(const Vec4f v1, const Vec4f v2);
@@ -43,6 +40,9 @@ void Vec4f_Negate(const Vec4f v, Vec4f out);
 void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out);
 
 // Matrix
+// RSP: convert float to s15_16 and transpose
+void Mat4x4f2s(Mat4x4f m, struct Mat4x4s* out);
+
 void Mat4x4f_AffineTransformation(const float scale, const Vec4f rotationOrigin, const Vec4f rotationQuat, const Vec4f translation, Mat4x4f out);
 void Mat4x4f_Multiply(const Mat4x4f m1, const Mat4x4f m2, Mat4x4f out);
 
