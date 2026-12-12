@@ -5,9 +5,8 @@
 enum FrameBufferStates
 {
     FB_RETIRED,
-    FB_ACQUIRED,
-    FB_PENDING, // present issued
-    FB_QUEUED, // work done, awaiting present
+    FB_PENDING, // present issued, awaiting render
+    FB_QUEUED, // work done, queued for display
     FB_DISPLAYED,
 };
 
@@ -24,6 +23,7 @@ static struct
 	struct FrameBuffer frameBuffers[FB_COUNT];
 	uint32_t backBufferIdx;
 	uint32_t frontBufferIdx;
+	uint32_t nextBufferIdx;
 } g_Swapchain;
 
 static void InitVI(void)
@@ -85,6 +85,7 @@ void Swapchain_Init(void)
 
 	g_Swapchain.backBufferIdx = 1;
 	g_Swapchain.frontBufferIdx = 0;
+	g_Swapchain.nextBufferIdx = g_Swapchain.backBufferIdx;
 
 	g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state = FB_RETIRED;
 	g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].state = FB_DISPLAYED;
@@ -95,22 +96,21 @@ void Swapchain_Init(void)
 	RegisterVICallback(VICallback);
 }
 
-void* Swapchain_AcquireNextImage(uint32_t* backBufferIdx)
+void* Swapchain_NextImage(uint32_t* bufferIdx)
 {
-	// FIXME: with how/where backBufferIdx changes, this function actually waits
-	// for the previous frame to finish. need to think about proper frame buffering...
-	// need to find a way to know which buffer we're done rendering in DP int handler?
-	while (g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state != FB_RETIRED) {
-		barrier();
-	}
-
-	*backBufferIdx = g_Swapchain.backBufferIdx;
-	g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state = FB_ACQUIRED;
-
-	return (void*)g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].pixels;
+	*bufferIdx = g_Swapchain.nextBufferIdx;
+	return (void*)g_Swapchain.frameBuffers[g_Swapchain.nextBufferIdx].pixels;
 }
 
 void Swapchain_Present(void)
 {
-	g_Swapchain.frameBuffers[g_Swapchain.backBufferIdx].state = FB_PENDING;
+	// wait until swap buffer has actually occured so it's safe to render to target
+	while (g_Swapchain.frameBuffers[g_Swapchain.nextBufferIdx].state != FB_RETIRED) {
+		barrier();
+	}
+
+	g_Swapchain.frameBuffers[g_Swapchain.nextBufferIdx].state = FB_PENDING;
+	g_Swapchain.nextBufferIdx ^= 1;
+	
+	// later submit queue from here?
 }

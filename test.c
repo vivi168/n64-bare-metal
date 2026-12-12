@@ -347,8 +347,6 @@ void main(void)
 
 		// hardcode some RDP commands
 		{
-			// FIXME: we don't actually need 2 command buffers as of now,
-			// because we stall until the previous frame work is done...
 			static _Alignas(16) uint32_t command_buffers[2][36] = {
 				{
 					0x00000000, 0x00000000, // 0 Set_Scissor
@@ -404,7 +402,7 @@ void main(void)
 				}
 			};
 
-			void* colorImage = Swapchain_AcquireNextImage(&backBufferIdx);
+			void* colorImage = Swapchain_NextImage(&backBufferIdx);
 			uint32_t* command_buffer = command_buffers[backBufferIdx];
 
 			RDP_SetScissor(&command_buffer[0], 0, 0, SCREEN_W, SCREEN_H, 0);
@@ -429,6 +427,12 @@ void main(void)
 			RDP_FillRectangle(&command_buffer[32], rx, ry, rw, rh);
 			RDP_SyncFull(&command_buffer[34]);
 
+			// now that we wait just before submitting RDP(later RSP) work, we actually make use of the
+			// above double command buffer. we wait til next vblank, so RDP work starts at about the same
+			// time as the next mainloop iteration => we run game logic and build frame N+1 command buffer
+			// while the RDP is busy rendering frame N
+			// TODO: have a cmd buffer FIFO (a bit like dx9 maximum frame latency) so in case the CPU
+			// run slow, we have frames in reserve to show next? (eg, 3 cmd buffers, 2 frame buffers)
 			Swapchain_Present();
 			*DPC_START = PHYSADDR(command_buffer);
 			*DPC_END = PHYSADDR(command_buffer) + sizeof(command_buffers[backBufferIdx]);

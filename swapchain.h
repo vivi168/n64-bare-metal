@@ -15,6 +15,5 @@
 #define WRITE_ONCE(var, val) (*((volatile typeof(val) *)(&(var))) = (val))
 
 void Swapchain_Init(void);
-void* Swapchain_AcquireNextImage(uint32_t* backBufferIdx);
+void* Swapchain_NextImage(uint32_t* bufferIdx);
 void Swapchain_Present(void);
-
