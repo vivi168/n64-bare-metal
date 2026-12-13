@@ -405,7 +405,7 @@ void main(void)
 			void* colorImage = Swapchain_NextImage(&backBufferIdx);
 			uint32_t* command_buffer = command_buffers[backBufferIdx];
 
-			RDP_SetScissor(&command_buffer[0], 0, 0, SCREEN_W, SCREEN_H, 0);
+			RDP_SetScissor(&command_buffer[0], 0, 0, SCREEN_W, SCREEN_H);
 			RDP_SetOtherModes(&command_buffer[2], SET_OTHER_MODE_CYCLE_FILL);
 			RDP_SetColorImage(&command_buffer[4], 0, 2, 320, PHYSADDR(colorImage));
 			RDP_SetFillColor(&command_buffer[6], 0xff, 0x00, 0xff);
