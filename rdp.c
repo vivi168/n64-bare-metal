@@ -28,7 +28,7 @@ static inline uint32_t f_to_s15_16(float x)
 	return (uint32_t)(int32_t)floorf(x * 65536.0f);
 }
 
-void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3)
+void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3)
 {
 	// 1. sort vertices by Y
 	if (v2.y < v1.y) {
@@ -84,74 +84,56 @@ void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2f v1, struct Vec2f v2,
 		RDP_FILL_TRIANGLE(0, lmajor, 0, 0, F_TO_S11_2(v3.y), F_TO_S11_2(v2.y), F_TO_S11_2(v1.y), F_TO_S15_16(xl), F_TO_S15_16(dxLdy), F_TO_S15_16(xh), F_TO_S15_16(dxHdy), F_TO_S15_16(xm), F_TO_S15_16(dxMdy))
 	};
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	p[0] = cmd[0].w0;
-	p[1] = cmd[0].w1;
-	p[2] = cmd[1].w0;
-	p[3] = cmd[1].w1;
-	p[4] = cmd[2].w0;
-	p[5] = cmd[2].w1;
-	p[6] = cmd[3].w0;
-	p[7] = cmd[3].w1;
+	p[0].w0 = cmd[0].w0;
+	p[0].w1 = cmd[0].w1;
+	p[1].w0 = cmd[1].w0;
+	p[1].w1 = cmd[1].w1;
+	p[2].w0 = cmd[2].w0;
+	p[2].w1 = cmd[2].w1;
+	p[3].w0 = cmd[3].w0;
+	p[3].w1 = cmd[3].w1;
 }
 
-void RDP_SyncFull(uint32_t* cmd_list_dest)
+void RDP_SyncFull(union RSPCommand* cmdListDest)
 {
-	union RSPCommand cmd = RDP_SYNC_FULL();
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_SYNC_FULL();
 }
 
-void RDP_SetScissor(uint32_t* cmd_list_dest, float x, float y, float width, float height)
+void RDP_SetScissor(union RSPCommand* cmdListDest, float x, float y, float width, float height)
 {
-	union RSPCommand cmd = RDP_SET_SCISSOR(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height), 0, 0);
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_SET_SCISSOR(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height), 0, 0);
 }
 
-void RDP_SetOtherModes(uint32_t* cmd_list_dest, uint64_t flags)
+void RDP_SetOtherModes(union RSPCommand* cmdListDest, uint64_t flags)
 {
-	union RSPCommand cmd = RDP_SET_OTHER_MODES(flags);
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_SET_OTHER_MODES(flags);
 }
 
-void RDP_FillRectangle(uint32_t* cmd_list_dest, float x, float y, float width, float height)
+void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float width, float height)
 {
-	union RSPCommand cmd = RDP_FILL_RECTANGLE(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height));
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_FILL_RECTANGLE(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height));
 }
 
-void RDP_SetFillColor(uint32_t* cmd_list_dest, uint8_t r, uint8_t g, uint8_t b)
+void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b)
 {
-	union RSPCommand cmd = RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(r, g, b, 0)));
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(r, g, b, 0)));
 }
 
-void RDP_SetColorImage(uint32_t* cmd_list_dest, uint8_t format, uint8_t size, uint16_t width, uint32_t base_addr)
+void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr)
 {
-	union RSPCommand cmd = RDP_SET_COLOR_IMAGE(format, size, width - 1, base_addr);
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	volatile uint32_t *p = (volatile uint32_t *)KSEG1ADDR(cmd_list_dest);
-
-	p[0] = cmd.w0;
-	p[1] = cmd.w1;
+	*p = (union RSPCommand)RDP_SET_COLOR_IMAGE(format, size, width - 1, dramAddr);
 }

@@ -347,85 +347,65 @@ void main(void)
 
 		// hardcode some RDP commands
 		{
-			static _Alignas(16) uint32_t command_buffers[2][36] = {
+			static _Alignas(16) union RSPCommand command_buffers[2][18] = {
 				{
-					0x00000000, 0x00000000, // 0 Set_Scissor
-					0x00000000, 0x00000000, // 2 Set_Other_Modes. bit 52-53 = cycle type
-					0x00000000, 0x00000000, // 4 Set_Color_Image (placeholder)
-					0x00000000, 0x00000000, // 6 Set_Fill_Color
-					0x00000000, 0x00000000, // 8 Fill_Rectangle
+					RDP_SET_SCISSOR(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H), 0, 0),
+					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
+					RDP_SET_COLOR_IMAGE(0, 0, 0, 0), // placeholder
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
+					RDP_FILL_RECTANGLE(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H)),
 
 					// left major
-					0x00000000, 0x00000000, // 10 Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // 12 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 14 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 16 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 18 Fill_Triangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),
+					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),  // placeholder
 
 					// right major
-					0x00000000, 0x00000000, // 20 Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // 22 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 24 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 26 Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // 28 Fill_Triangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x55, 0xaa, 0xaa, 0))),
+					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),  // placeholder
 
-					0x00000000, 0x00000000, // 30 Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // 32 Fill_Rectangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x4a, 0x73, 0xd5, 0))),
+					RDP_FILL_RECTANGLE(0, 0, 0, 0),  // placeholder
 
-					0x00000000, 0x00000000, // 34 Sync_Full
+					RDP_SYNC_FULL(),
 				},
 				{
-					0x00000000, 0x00000000, // Set_Scissor
-					0x00000000, 0x00000000, // Set_Other_Modes. bit 52-53 = cycle type
-					0x00000000, 0x00000000, // Set_Color_Image (placeholder)
-					0x00000000, 0x00000000, // Set_Fill_Color
-					0x00000000, 0x00000000, // Fill_Rectangle
+					RDP_SET_SCISSOR(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H), 0, 0),
+					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
+					RDP_SET_COLOR_IMAGE(0, 0, 0, 0),
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
+					RDP_FILL_RECTANGLE(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H)),
 
 					// left major
-					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),
+					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 
 					// right major
-					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Triangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x55, 0xaa, 0xaa, 0))),
+					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 
-					0x00000000, 0x00000000, // Set_Fill_Color placeholder (NOOP)
-					0x00000000, 0x00000000, // Fill_Rectangle placeholder (NOOP)
+					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x4a, 0x73, 0xd5, 0))),
+					RDP_FILL_RECTANGLE(0, 0, 0, 0),
 
-					0x00000000, 0x00000000, // Sync_Full
+					RDP_SYNC_FULL(),
 				}
 			};
 
 			void* colorImage = Swapchain_NextImage(&backBufferIdx);
-			uint32_t* command_buffer = command_buffers[backBufferIdx];
+			union RSPCommand* command_buffer = command_buffers[backBufferIdx];
 
-			RDP_SetScissor(&command_buffer[0], 0, 0, SCREEN_W, SCREEN_H);
-			RDP_SetOtherModes(&command_buffer[2], SET_OTHER_MODE_CYCLE_FILL);
-			RDP_SetColorImage(&command_buffer[4], 0, 2, 320, PHYSADDR(colorImage));
-			RDP_SetFillColor(&command_buffer[6], 0xff, 0x00, 0xff);
-			RDP_FillRectangle(&command_buffer[8], 0, 0, SCREEN_W, SCREEN_H);
-			RDP_SetFillColor(&command_buffer[10], 0xff, 0x80, 0x40);
-			RDP_FillTriangle(&command_buffer[12],
+			RDP_SetColorImage(&command_buffer[2], 0, 2, 320, PHYSADDR(colorImage));
+			RDP_FillTriangle(&command_buffer[6],
 					(struct Vec2f){274.13, 100},
 					(struct Vec2f){118, 26.123},
 					(struct Vec2f){81.123, 216}
 					);
-			RDP_SetFillColor(&command_buffer[20], 0x55, 0xaa, 0xaa);
-			RDP_FillTriangle(&command_buffer[22],
+			RDP_FillTriangle(&command_buffer[11],
 					(struct Vec2f){274.92, v1y},
 					(struct Vec2f){81.123, 216},
 					(struct Vec2f){264.6, 204.1337}
 					);
 			// in cycle_type = FILL and COPY modes, bot right corner coords are inclusive, so -1
-			RDP_SetFillColor(&command_buffer[30], 0x4a, 0x73, 0xd5);
-			RDP_FillRectangle(&command_buffer[32], rx, ry, rw, rh);
-			RDP_SyncFull(&command_buffer[34]);
+			RDP_FillRectangle(&command_buffer[16], rx, ry, rw, rh);
 
 			// now that we wait just before submitting RDP(later RSP) work, we actually make use of the
 			// above double command buffer. we wait til next vblank, so RDP work starts at about the same

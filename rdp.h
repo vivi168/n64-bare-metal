@@ -45,10 +45,10 @@ union RSPCommand {
 #define RDP_C16(color) (RDP_F(color, 16, 16) | RDP_F(color, 16, 0))
 #define RDP_C8(color) (RDP_F(color, 8, 24) | RDP_F(color, 8, 16) | RDP_F(color, 8, 8) | RDP_F(color, 8, 0))
 
-#define RDP_IMG(op, format, size, width, dram_addr) \
+#define RDP_IMG(op, format, size, width, dramAddr) \
 	RDP_W(\
 		RDP_F(op, 8, 24) | RDP_F(format, 3, 21) | RDP_F(size, 2, 19) | RDP_F(width, 10, 0), \
-		(dram_addr))
+		(dramAddr))
 
 // TODO: helpers to convert u10.2 etc
 
@@ -170,10 +170,10 @@ union RSPCommand {
 #define SET_OTHER_MODE_CYCLE_COPY ((uint64_t)2 << 52)
 #define SET_OTHER_MODE_CYCLE_FILL ((uint64_t)3 << 52)
 
-#define RDP_SET_OTHER_MODES(other_modes) \
+#define RDP_SET_OTHER_MODES(flags) \
 	RDP_W(\
-		RDP_F(0x2F, 8, 24) | RDP_F((uint64_t)(other_modes) >> 32, 24, 0), \
-		((uint32_t)other_modes))
+		RDP_F(0x2F, 8, 24) | RDP_F((uint64_t)(flags) >> 32, 24, 0), \
+		((uint32_t)flags))
 
 // 0x30 Load TLUT
 
@@ -197,11 +197,11 @@ union RSPCommand {
 
 // 0x35 Set Tile
 
-#define RDP_SET_TILE(format, size, line, tmem_addr, tile, palette, \
+#define RDP_SET_TILE(format, size, line, tmemAddr, tile, palette, \
 		     clamp_T, mirror_T, mask_T, shift_T, \
 		     clamp_S, mirror_S, mask_S, shift_S) \
 	RDP_W(\
-		RDP_F(0x35, 8, 24) | RDP_F(format, 3, 21) | RDP_F(size, 2, 19) | RDP_F(line, 9, 9) | RDP_F(tmem_addr, 9, 0), \
+		RDP_F(0x35, 8, 24) | RDP_F(format, 3, 21) | RDP_F(size, 2, 19) | RDP_F(line, 9, 9) | RDP_F(tmemAddr, 9, 0), \
 		RDP_F(tile, 3, 24) | RDP_F(palette, 4, 20) | \
 		RDP_F(clamp_T, 1, 19) | RDP_F(mirror_T, 1, 18) | RDP_F(mask_T, 4, 14) | RDP_F(shift_T, 4, 10) | \
 		RDP_F(clamp_S, 1, 9) | RDP_F(mirror_S, 1, 8) | RDP_F(mask_S, 4, 4) | RDP_F(shift_S, 4, 0))
@@ -228,9 +228,9 @@ union RSPCommand {
 
 // 0x3A Set Primitive Color
 
-#define RDP_SET_PRIM_COLOR(min_level, prim_lod_frac, rgba) \
+#define RDP_SET_PRIM_COLOR(minLevel, primLODFrac, rgba) \
 	RDP_W( \
-		RDP_F(0x3A, 8, 24) | RDP_F(min_level, 5, 8) | RDP_F(prim_lod_frac, 8, 0), \
+		RDP_F(0x3A, 8, 24) | RDP_F(minLevel, 5, 8) | RDP_F(primLODFrac, 8, 0), \
 		(rgba))
 
 // 0x3B Set Environment Color
@@ -256,22 +256,22 @@ union RSPCommand {
 
 // 0x3D Set Texture Image
 
-#define RDP_SET_TEXTURE_IMAGE(format, size, width, dram_addr) RDP_IMG(0x3D, format, size, width, dram_addr)
+#define RDP_SET_TEXTURE_IMAGE(format, size, width, dramAddr) RDP_IMG(0x3D, format, size, width, dramAddr)
 
 // 0x3E Set Depth Image
 
-#define RDP_SET_Z_IMAGE(dram_addr) RDP_W(RDP_F(0x3E, 8, 24), (dram_addr))
+#define RDP_SET_Z_IMAGE(dramAddr) RDP_W(RDP_F(0x3E, 8, 24), (dramAddr))
 
 // 0x3F Set Color Image
 
-#define RDP_SET_COLOR_IMAGE(format, size, width, dram_addr) RDP_IMG(0x3F, format, size, width, dram_addr)
+#define RDP_SET_COLOR_IMAGE(format, size, width, dramAddr) RDP_IMG(0x3F, format, size, width, dramAddr)
 
 // --------
 
-void RDP_FillTriangle(uint32_t* cmd_list_dest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3);
-void RDP_SyncFull(uint32_t* cmd_list_dest);
-void RDP_SetScissor(uint32_t* cmd_list_dest, float x, float y, float width, float height);
-void RDP_SetOtherModes(uint32_t* cmd_list_dest, uint64_t flags);
-void RDP_FillRectangle(uint32_t* cmd_list_dest, float x, float y, float width, float height);
-void RDP_SetFillColor(uint32_t* cmd_list_dest, uint8_t r, uint8_t g, uint8_t b);
-void RDP_SetColorImage(uint32_t* cmd_list_dest, uint8_t format, uint8_t size, uint16_t width, uint32_t base_addr);
+void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3);
+void RDP_SyncFull(union RSPCommand* cmdListDest);
+void RDP_SetScissor(union RSPCommand* cmdListDest, float x, float y, float width, float height);
+void RDP_SetOtherModes(union RSPCommand* cmdListDest, uint64_t flags);
+void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float width, float height);
+void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b);
+void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr);
