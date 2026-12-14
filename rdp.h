@@ -22,50 +22,45 @@ union RSPCommand {
 
 // Helpers
 
-#define RDP_F(v, bits, shift) ((uint32_t)(((uint32_t)(v) & ((1ULL << (bits)) - 1ULL)) << (shift)))
+#define RDP_V(v, bits, shift) ((uint32_t)(((uint32_t)(v) & ((1ULL << (bits)) - 1ULL)) << (shift)))
 #define RDP_W(hi, lo) {.w0 = (hi), .w1 = (lo)}
-#define RDP_3F(a, b, c) RDP_W(RDP_F(a, 16, 16) | RDP_F(b, 16, 0), RDP_F(c, 16, 16))
-#define RDP_4F(a, b, c, d) RDP_W(RDP_F(a, 16, 16) | RDP_F(b, 16, 0), RDP_F(c, 16, 16) | RDP_F(d, 16, 0))
+#define RDP_3F(a, b, c) RDP_W(RDP_V(a, 16, 16) | RDP_V(b, 16, 0), RDP_V(c, 16, 16))
+#define RDP_4F(a, b, c, d) RDP_W(RDP_V(a, 16, 16) | RDP_V(b, 16, 0), RDP_V(c, 16, 16) | RDP_V(d, 16, 0))
 
 #define RDP_RECT_W0(op, x0, y0, tile, x1, y1) \
 	RDP_W( \
-		RDP_F(op, 8, 24) | RDP_F(x0, 12, 12) | RDP_F(y0, 12, 0), \
-		RDP_F(tile, 3, 24) | RDP_F(x1, 12, 12) | RDP_F(y1, 12, 0))
-
-#define RDP_TO_FIXED(x, scale) ((int32_t)((x) * (float)(1 << (scale))))
-#define F_TO_U1_11(x) RDP_TO_FIXED(x, 11)
-#define F_TO_U10_2(x) RDP_TO_FIXED(x, 2)
-#define F_TO_S5_10(x) RDP_TO_FIXED(x, 10)
-#define F_TO_S10_5(x) RDP_TO_FIXED(x, 5)
-#define F_TO_S11_2(x) RDP_TO_FIXED(x, 2)
-#define F_TO_S15_16(x) RDP_TO_FIXED(x, 16)
-
-#define RDP_RGBA8888(r, g, b, a) (RDP_F(r, 8, 24) | RDP_F(g, 8, 16) | RDP_F(b, 8, 8) | RDP_F(a, 8, 0))
-#define RDP_RGBA5551(r, g, b, a) (RDP_F((r) >> 3, 5, 11) | RDP_F((g) >> 3, 5, 6) | RDP_F((b) >> 3, 5, 1)  | RDP_F(a, 1, 0))
-#define RDP_C16(color) (RDP_F(color, 16, 16) | RDP_F(color, 16, 0))
-#define RDP_C8(color) (RDP_F(color, 8, 24) | RDP_F(color, 8, 16) | RDP_F(color, 8, 8) | RDP_F(color, 8, 0))
+		RDP_V(op, 8, 24) | RDP_V(x0, 12, 12) | RDP_V(y0, 12, 0), \
+		RDP_V(tile, 3, 24) | RDP_V(x1, 12, 12) | RDP_V(y1, 12, 0))
 
 #define RDP_IMG(op, format, size, width, dramAddr) \
-	RDP_W(\
-		RDP_F(op, 8, 24) | RDP_F(format, 3, 21) | RDP_F(size, 2, 19) | RDP_F(width, 10, 0), \
+	RDP_W( \
+		RDP_V(op, 8, 24) | RDP_V(format, 3, 21) | RDP_V(size, 2, 19) | RDP_V(width, 10, 0), \
 		(dramAddr))
 
-// TODO: helpers to convert u10.2 etc
+#define RDP_F_TO_FIXED(x, scale) ((int32_t)((x) * (float)(1 << (scale))))
+#define F_TO_Qx_2(x) RDP_F_TO_FIXED(x, 2)
+#define F_TO_Qx_16(x) RDP_F_TO_FIXED(x, 16)
+
+#define RDP_RGBA8888(r, g, b, a) (RDP_V(r, 8, 24) | RDP_V(g, 8, 16) | RDP_V(b, 8, 8) | RDP_V(a, 8, 0))
+#define RDP_RGBA5551(r, g, b, a) (RDP_V((r) >> 3, 5, 11) | RDP_V((g) >> 3, 5, 6) | RDP_V((b) >> 3, 5, 1)  | RDP_V(a, 1, 0))
+#define RDP_C16(color) (RDP_V(color, 16, 16) | RDP_V(color, 16, 0))
+#define RDP_C8(color) (RDP_V(color, 8, 24) | RDP_V(color, 8, 16) | RDP_V(color, 8, 8) | RDP_V(color, 8, 0))
 
 // 0x0 No Operation
 
 #define RDP_NO_OP() RDP_W(0, 0)
 
-// 0x08 -> 0x0F Fill Triangle
+// 0x08 0x0F Fill Triangle
 
+// yl, ym, yh: s11.2 / xl, xm, xh, dxdy: s15.16
 #define RDP_TRI_ZBUF  (1 << 0)
 #define RDP_TRI_TEX   (1 << 1)
 #define RDP_TRI_SHADE (1 << 2)
 
 #define RDP_FILL_TRIANGLE(opt, lmajor, level, tile, yl, ym, yh, xl, dxldy, xh, dxhdy, xm, dxmdy) \
 	RDP_W( \
-		RDP_F(0x08 | (opt), 8, 24) | RDP_F(lmajor, 1, 23) | RDP_F(level, 3, 19) | RDP_F(tile, 3, 16) | RDP_F(yl, 16, 0), \
-		RDP_F(ym, 16, 16) | RDP_F(yh, 16, 0)), \
+		RDP_V(0x08 | (opt), 8, 24) | RDP_V(lmajor, 1, 23) | RDP_V(level, 3, 19) | RDP_V(tile, 3, 16) | RDP_V(yl, 16, 0), \
+		RDP_V(ym, 16, 16) | RDP_V(yh, 16, 0)), \
 	RDP_W((xl), (dxldy)), \
 	RDP_W((xh), (dxhdy)), \
 	RDP_W((xm), (dxmdy))
@@ -116,52 +111,52 @@ union RSPCommand {
 
 // 0x26 Sync Load
 
-#define RDP_SYNC_LOAD() RDP_W(RDP_F(0x26, 8, 24), 0)
+#define RDP_SYNC_LOAD() RDP_W(RDP_V(0x26, 8, 24), 0)
 
 // 0x27 Sync Pipe
 
-#define RDP_SYNC_PIPE() RDP_W(RDP_F(0x27, 8, 24), 0)
+#define RDP_SYNC_PIPE() RDP_W(RDP_V(0x27, 8, 24), 0)
 
 // 0x28 Sync Tile
 
-#define RDP_SYNC_TILE() RDP_W(RDP_F(0x28, 8, 24), 0)
+#define RDP_SYNC_TILE() RDP_W(RDP_V(0x28, 8, 24), 0)
 
 // 0x29 Sync Full
 
-#define RDP_SYNC_FULL() RDP_W(RDP_F(0x29, 8, 24), 0)
+#define RDP_SYNC_FULL() RDP_W(RDP_V(0x29, 8, 24), 0)
 
 // 0x2A Set Key GB
 
 #define RDP_SET_KEY_GB(width_G, center_G, scale_G, width_B, center_B, scale_B) \
-	RDP_W(\
-		RDP_F(0x2A, 8, 24) | RDP_F(width_G, 12, 12) | RDP_F(width_B, 12, 0), \
-		RDP_F(center_G, 8, 24) | RDP_F(scale_G, 8, 16) | RDP_F(center_B, 8, 8) | RDP_F(scale_B, 8, 0))
+	RDP_W( \
+		RDP_V(0x2A, 8, 24) | RDP_V(width_G, 12, 12) | RDP_V(width_B, 12, 0), \
+		RDP_V(center_G, 8, 24) | RDP_V(scale_G, 8, 16) | RDP_V(center_B, 8, 8) | RDP_V(scale_B, 8, 0))
 
 // 0x2B Set Key R
 
 #define RDP_SET_KEY_R(width_R, center_R, scale_R) \
-	RDP_W(\
-		RDP_F(0x2B, 8, 24), \
-		RDP_F(width_R, 12, 16) | RDP_F(center_R, 8, 8) | RDP_F(scale_R, 8, 0))
+	RDP_W( \
+		RDP_V(0x2B, 8, 24), \
+		RDP_V(width_R, 12, 16) | RDP_V(center_R, 8, 8) | RDP_V(scale_R, 8, 0))
 
 // 0x2C Set Convert
 
 #define RDP_SET_CONVERT(k0, k1, k2, k3, k4, k5) \
 	RDP_W( \
-		RDP_F(0x2C, 8, 24) | RDP_F(k0, 9, 13) | RDP_F(k1, 9, 4) | RDP_F((k2) >> 5, 4, 0), \
-		RDP_F(k2, 5, 27) | RDP_F(k3, 9, 18) | RDP_F(k4, 9, 9) | RDP_F(k5, 9, 0))
+		RDP_V(0x2C, 8, 24) | RDP_V(k0, 9, 13) | RDP_V(k1, 9, 4) | RDP_V((k2) >> 5, 4, 0), \
+		RDP_V(k2, 5, 27) | RDP_V(k3, 9, 18) | RDP_V(k4, 9, 9) | RDP_V(k5, 9, 0))
 
 // 0x2D Set Scissor
 
 // x, y: u10.2
 #define RDP_SET_SCISSOR(x1, y1, x2, y2, field, odd) \
-	RDP_W(\
-		RDP_F(0x2D, 8, 24) | RDP_F(x1, 12, 12) | RDP_F(y1, 12, 0), \
-		RDP_F(field, 1, 25) | RDP_F(odd, 1, 24) | RDP_F(x2, 12, 12) | RDP_F(y2, 12, 0))
+	RDP_W( \
+		RDP_V(0x2D, 8, 24) | RDP_V(x1, 12, 12) | RDP_V(y1, 12, 0), \
+		RDP_V(field, 1, 25) | RDP_V(odd, 1, 24) | RDP_V(x2, 12, 12) | RDP_V(y2, 12, 0))
 
 // 0x2E Set Primitive Depth
 
-#define RDP_SET_PRIM_DEPTH(z, dz) RDP_W(RDP_F(0x2E, 8, 24), RDP_F(z, 16, 16) | RDP_F(dz, 16, 0))
+#define RDP_SET_PRIM_DEPTH(z, dz) RDP_W(RDP_V(0x2E, 8, 24), RDP_V(z, 16, 16) | RDP_V(dz, 16, 0))
 
 // 0x2F Set Other Modes
 
@@ -171,8 +166,8 @@ union RSPCommand {
 #define SET_OTHER_MODE_CYCLE_FILL ((uint64_t)3 << 52)
 
 #define RDP_SET_OTHER_MODES(flags) \
-	RDP_W(\
-		RDP_F(0x2F, 8, 24) | RDP_F((uint64_t)(flags) >> 32, 24, 0), \
+	RDP_W( \
+		RDP_V(0x2F, 8, 24) | RDP_V((uint64_t)(flags) >> 32, 24, 0), \
 		((uint32_t)flags))
 
 // 0x30 Load TLUT
@@ -200,42 +195,42 @@ union RSPCommand {
 #define RDP_SET_TILE(format, size, line, tmemAddr, tile, palette, \
 		     clamp_T, mirror_T, mask_T, shift_T, \
 		     clamp_S, mirror_S, mask_S, shift_S) \
-	RDP_W(\
-		RDP_F(0x35, 8, 24) | RDP_F(format, 3, 21) | RDP_F(size, 2, 19) | RDP_F(line, 9, 9) | RDP_F(tmemAddr, 9, 0), \
-		RDP_F(tile, 3, 24) | RDP_F(palette, 4, 20) | \
-		RDP_F(clamp_T, 1, 19) | RDP_F(mirror_T, 1, 18) | RDP_F(mask_T, 4, 14) | RDP_F(shift_T, 4, 10) | \
-		RDP_F(clamp_S, 1, 9) | RDP_F(mirror_S, 1, 8) | RDP_F(mask_S, 4, 4) | RDP_F(shift_S, 4, 0))
+	RDP_W( \
+		RDP_V(0x35, 8, 24) | RDP_V(format, 3, 21) | RDP_V(size, 2, 19) | RDP_V(line, 9, 9) | RDP_V(tmemAddr, 9, 0), \
+		RDP_V(tile, 3, 24) | RDP_V(palette, 4, 20) | \
+		RDP_V(clamp_T, 1, 19) | RDP_V(mirror_T, 1, 18) | RDP_V(mask_T, 4, 14) | RDP_V(shift_T, 4, 10) | \
+		RDP_V(clamp_S, 1, 9) | RDP_V(mirror_S, 1, 8) | RDP_V(mask_S, 4, 4) | RDP_V(shift_S, 4, 0))
 
 // 0x36 Fill Rectangle
 
 // x, y: u10.2
 #define RDP_FILL_RECTANGLE(x1, y1, x2, y2) \
 	RDP_W( \
-		RDP_F(0x36, 8, 24) | RDP_F(x2, 12, 12) | RDP_F(y2, 12, 0), \
-		RDP_F(x1, 12, 12) | RDP_F(y1, 12, 0))
+		RDP_V(0x36, 8, 24) | RDP_V(x2, 12, 12) | RDP_V(y2, 12, 0), \
+		RDP_V(x1, 12, 12) | RDP_V(y1, 12, 0))
 
 // 0x37 Set Fill Color
 
-#define RDP_SET_FILL_COLOR(color) RDP_W(RDP_F(0x37, 8, 24), (color))
+#define RDP_SET_FILL_COLOR(color) RDP_W(RDP_V(0x37, 8, 24), (color))
 
 // 0x38 Set Fog Color
 
-#define RDP_SET_FOG_COLOR(rgba) RDP_W(RDP_F(0x38, 8, 24), (rgba))
+#define RDP_SET_FOG_COLOR(rgba) RDP_W(RDP_V(0x38, 8, 24), (rgba))
 
 // 0x39 Set Blend Color
 
-#define RDP_SET_BLEND_COLOR(rgba) RDP_W(RDP_F(0x39, 8, 24), (rgba))
+#define RDP_SET_BLEND_COLOR(rgba) RDP_W(RDP_V(0x39, 8, 24), (rgba))
 
 // 0x3A Set Primitive Color
 
 #define RDP_SET_PRIM_COLOR(minLevel, primLODFrac, rgba) \
 	RDP_W( \
-		RDP_F(0x3A, 8, 24) | RDP_F(minLevel, 5, 8) | RDP_F(primLODFrac, 8, 0), \
+		RDP_V(0x3A, 8, 24) | RDP_V(minLevel, 5, 8) | RDP_V(primLODFrac, 8, 0), \
 		(rgba))
 
 // 0x3B Set Environment Color
 
-#define RDP_SET_ENV_COLOR(rgba) RDP_W(RDP_F(0x3B, 8, 24), (rgba))
+#define RDP_SET_ENV_COLOR(rgba) RDP_W(RDP_V(0x3B, 8, 24), (rgba))
 
 // 0x3C Set Combine Mode
 
@@ -244,15 +239,15 @@ union RSPCommand {
 			     rgb_a2, rgb_b2, rgb_c2, rgb_d2, \
 			     a_a2, a_b2, a_c2, a_d2) \
 	RDP_W( \
-		RDP_F(0x3C, 8, 24) | \
-		RDP_F(rgb_a1, 4, 20) | RDP_F(rgb_c1, 5, 15) | \
-		RDP_F(a_a1, 3, 12) | RDP_F(a_c1, 3, 9) | \
-		RDP_F(rgb_a2, 4, 5) | RDP_F(rgb_c2, 5, 0), \
-		RDP_F(rgb_b1, 4, 28) | RDP_F(rgb_b2, 4, 24) | \
-		RDP_F(a_a2, 3, 21) | RDP_F(a_c2, 3, 18) | \
-		RDP_F(rgb_d1, 3, 15) | RDP_F(a_b1, 3, 12) | \
-		RDP_F(a_d1, 3, 9) | RDP_F(rgb_d2, 3, 6) | \
-		RDP_F(a_b2, 3, 3) | RDP_F(a_d2, 3, 0))
+		RDP_V(0x3C, 8, 24) | \
+		RDP_V(rgb_a1, 4, 20) | RDP_V(rgb_c1, 5, 15) | \
+		RDP_V(a_a1, 3, 12) | RDP_V(a_c1, 3, 9) | \
+		RDP_V(rgb_a2, 4, 5) | RDP_V(rgb_c2, 5, 0), \
+		RDP_V(rgb_b1, 4, 28) | RDP_V(rgb_b2, 4, 24) | \
+		RDP_V(a_a2, 3, 21) | RDP_V(a_c2, 3, 18) | \
+		RDP_V(rgb_d1, 3, 15) | RDP_V(a_b1, 3, 12) | \
+		RDP_V(a_d1, 3, 9) | RDP_V(rgb_d2, 3, 6) | \
+		RDP_V(a_b2, 3, 3) | RDP_V(a_d2, 3, 0))
 
 // 0x3D Set Texture Image
 
@@ -260,7 +255,7 @@ union RSPCommand {
 
 // 0x3E Set Depth Image
 
-#define RDP_SET_Z_IMAGE(dramAddr) RDP_W(RDP_F(0x3E, 8, 24), (dramAddr))
+#define RDP_SET_Z_IMAGE(dramAddr) RDP_W(RDP_V(0x3E, 8, 24), (dramAddr))
 
 // 0x3F Set Color Image
 

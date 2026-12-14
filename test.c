@@ -349,11 +349,11 @@ void main(void)
 		{
 			static _Alignas(16) union RSPCommand command_buffers[2][18] = {
 				{
-					RDP_SET_SCISSOR(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H), 0, 0),
+					RDP_SET_SCISSOR(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H), 0, 0),
 					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
 					RDP_SET_COLOR_IMAGE(0, 0, 0, 0), // placeholder
 					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
-					RDP_FILL_RECTANGLE(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H)),
+					RDP_FILL_RECTANGLE(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H)),
 
 					// left major
 					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),
@@ -369,11 +369,11 @@ void main(void)
 					RDP_SYNC_FULL(),
 				},
 				{
-					RDP_SET_SCISSOR(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H), 0, 0),
+					RDP_SET_SCISSOR(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H), 0, 0),
 					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
 					RDP_SET_COLOR_IMAGE(0, 0, 0, 0),
 					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
-					RDP_FILL_RECTANGLE(0, 0, F_TO_U10_2(SCREEN_W), F_TO_U10_2(SCREEN_H)),
+					RDP_FILL_RECTANGLE(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H)),
 
 					// left major
 					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),

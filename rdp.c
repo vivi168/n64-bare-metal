@@ -81,7 +81,7 @@ void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec
 	float xl = v2.x; // since we snapped Y to 1/4 subpixel, xl == v2.x
 
 	union RSPCommand cmd[] = {
-		RDP_FILL_TRIANGLE(0, lmajor, 0, 0, F_TO_S11_2(v3.y), F_TO_S11_2(v2.y), F_TO_S11_2(v1.y), F_TO_S15_16(xl), F_TO_S15_16(dxLdy), F_TO_S15_16(xh), F_TO_S15_16(dxHdy), F_TO_S15_16(xm), F_TO_S15_16(dxMdy))
+		RDP_FILL_TRIANGLE(0, lmajor, 0, 0, F_TO_Qx_2(v3.y), F_TO_Qx_2(v2.y), F_TO_Qx_2(v1.y), F_TO_Qx_16(xl), F_TO_Qx_16(dxLdy), F_TO_Qx_16(xh), F_TO_Qx_16(dxHdy), F_TO_Qx_16(xm), F_TO_Qx_16(dxMdy))
 	};
 
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
@@ -107,7 +107,7 @@ void RDP_SetScissor(union RSPCommand* cmdListDest, float x, float y, float width
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	*p = (union RSPCommand)RDP_SET_SCISSOR(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height), 0, 0);
+	*p = (union RSPCommand)RDP_SET_SCISSOR(F_TO_Qx_2(x), F_TO_Qx_2(y), F_TO_Qx_2(x + width), F_TO_Qx_2(y + height), 0, 0);
 }
 
 void RDP_SetOtherModes(union RSPCommand* cmdListDest, uint64_t flags)
@@ -121,7 +121,7 @@ void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float wi
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	*p = (union RSPCommand)RDP_FILL_RECTANGLE(F_TO_U10_2(x), F_TO_U10_2(y), F_TO_U10_2(x + width), F_TO_U10_2(y + height));
+	*p = (union RSPCommand)RDP_FILL_RECTANGLE(F_TO_Qx_2(x), F_TO_Qx_2(y), F_TO_Qx_2(x + width), F_TO_Qx_2(y + height));
 }
 
 void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b)
