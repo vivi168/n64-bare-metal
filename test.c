@@ -108,7 +108,19 @@ void *memcpy(void *d, const void *s, size_t n)
 		*dest++ = *src++;
 	}
 
-	return dest;
+	return d;
+}
+
+void *memset(void *d, int c, size_t n)
+{
+       uint8_t *dst = (uint8_t *)d;
+       uint8_t val = (uint8_t)c;
+
+       while (n--) {
+               *dst++ = val;
+       }
+
+       return d;
 }
 
 extern void init_interrupts(void);
@@ -262,6 +274,49 @@ void LinalgTest()
 	}
 }
 
+// TODO: this belongs on the RSP
+void Transform(const Mat4x4f mat, const Vec4f* vb, Vec4f* vbOut, int numVert)
+{
+	for (int i = 0; i < numVert; i++) {
+		Vec4f_Transform(vb[i], mat, vbOut[i]);
+	}
+}
+
+// TODO: this belongs on the RSP
+void Triangle(union RSPCommand *cmdListDest, Vec4f* cs)
+{
+	struct Vec2f t[3];
+
+	for (int i = 0; i < 3; i++) {
+		float w = cs[i][3];
+		if (w <= 0) {
+triangle_noop:
+			// RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+			volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+			memset(p, 0, sizeof(union RSPCommand) * 4);
+			return;
+		}
+
+		float invW = 1.0f / w;
+		float ndcX = cs[i][0] * invW;
+		float ndcY = cs[i][1] * invW;
+		float ndcZ = cs[i][2] * invW; // [0, 1]
+
+		t[i].x = (ndcX *  0.5f + 0.5f) * SCREEN_W;
+		t[i].y = (ndcY * -0.5f + 0.5f) * SCREEN_H; // flip y
+	}
+
+	// CCW backface culling
+	float area = (t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[1].y - t[0].y) * (t[2].x - t[0].x);
+	if (area >= 0.f) {
+		// quick POC, no proper command allocator so no choice but emit NOOP...
+		// TODO: quick arena allocator next to get rid of this? or go straight to RSP...
+		goto triangle_noop;
+	}
+
+	RDP_FillTriangle(cmdListDest, t[0], t[1], t[2]);
+}
+
 void main(void)
 {
 	install_interrupts();
@@ -308,6 +363,62 @@ void main(void)
 	float v1y = 100.26f;
 
 	uint32_t backBufferIdx;
+
+	Mat4x4f projection, view, model, vp, mvp;
+	Mat4x4f_PerspectiveFovRH(LINALG_PIDIV4, 320.0f/240.f, 0.1f, 100.0f, projection);
+
+	static const Vec4f cube[36] = {
+		// -Z face
+		{-1.f, -1.f, -1.f, 1.f}, { 1.f,  1.f, -1.f, 1.f}, { 1.f, -1.f, -1.f, 1.f}, // 0
+		{-1.f, -1.f, -1.f, 1.f}, {-1.f,  1.f, -1.f, 1.f}, { 1.f,  1.f, -1.f, 1.f}, // 3
+
+		// +Z face
+		{-1.f, -1.f,  1.f, 1.f}, { 1.f, -1.f,  1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, // 6
+		{-1.f, -1.f,  1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, {-1.f,  1.f,  1.f, 1.f}, // 9
+
+		// -X face
+		{-1.f, -1.f, -1.f, 1.f}, {-1.f, -1.f,  1.f, 1.f}, {-1.f,  1.f,  1.f, 1.f}, // 12
+		{-1.f, -1.f, -1.f, 1.f}, {-1.f,  1.f,  1.f, 1.f}, {-1.f,  1.f, -1.f, 1.f}, // 15
+
+		// +X face
+		{ 1.f, -1.f, -1.f, 1.f}, { 1.f,  1.f, -1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, // 18
+		{ 1.f, -1.f, -1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, { 1.f, -1.f,  1.f, 1.f}, // 21
+
+		// +Y face
+		{-1.f,  1.f, -1.f, 1.f}, {-1.f,  1.f,  1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, // 24
+		{-1.f,  1.f, -1.f, 1.f}, { 1.f,  1.f,  1.f, 1.f}, { 1.f,  1.f, -1.f, 1.f}, // 27
+
+		// -Y face
+		{-1.f, -1.f, -1.f, 1.f}, { 1.f, -1.f, -1.f, 1.f}, { 1.f, -1.f,  1.f, 1.f}, // 30
+		{-1.f, -1.f, -1.f, 1.f}, { 1.f, -1.f,  1.f, 1.f}, {-1.f, -1.f,  1.f, 1.f}, // 33
+	};
+
+	static Vec4f cubeCS[36] = {0};
+
+	// look at
+	{
+		Vec4f front, position, worldUp;
+		float yaw = LINALG_PI;
+		float pitch = 0.f;
+		float r = cosf(pitch);
+		Vec4f_Set3(sinf(yaw) * r, sinf(pitch), cosf(yaw) * r, front);
+		Vec4f_Set3(0.f, 0.f, 10.f, position);
+		Vec4f_Set3(0.f, 1.f, 0.f, worldUp);
+
+		Vec4f_Normalize3(front, front);
+
+		Mat4x4f_LookToRH(position, front, worldUp, view);
+	}
+
+	Mat4x4f_Identity(model);
+	Mat4x4f rotX, rotY;
+	Mat4x4f_RotationX(0.3f, rotX);
+	Mat4x4f_RotationY(0.5f, rotY);
+	Mat4x4f_Multiply(rotY, rotX, model);
+
+	Mat4x4f_Multiply(view, projection, vp);
+	Mat4x4f_Multiply(model, vp, mvp);
+	Transform(mvp, cube, cubeCS, 36);
 
 	for (;;) {
 		poll_joypad();
@@ -394,16 +505,18 @@ void main(void)
 			union RSPCommand* command_buffer = command_buffers[backBufferIdx];
 
 			RDP_SetColorImage(&command_buffer[2], 0, 2, 320, PHYSADDR(colorImage));
-			RDP_FillTriangle(&command_buffer[6],
-					(struct Vec2f){274.13, 100},
-					(struct Vec2f){118, 26.123},
-					(struct Vec2f){81.123, 216}
-					);
-			RDP_FillTriangle(&command_buffer[11],
-					(struct Vec2f){274.92, v1y},
-					(struct Vec2f){81.123, 216},
-					(struct Vec2f){264.6, 204.1337}
-					);
+			Triangle(&command_buffer[6], &cubeCS[6]);
+			// RDP_FillTriangle(&command_buffer[6],
+			// 		(struct Vec2f){274.13, 100},
+			// 		(struct Vec2f){118, 26.123},
+			// 		(struct Vec2f){81.123, 216}
+			// 		);
+			Triangle(&command_buffer[11], &cubeCS[9]);
+			// RDP_FillTriangle(&command_buffer[11],
+			// 		(struct Vec2f){274.92, v1y},
+			// 		(struct Vec2f){81.123, 216},
+			// 		(struct Vec2f){264.6, 204.1337}
+			// 		);
 			// in cycle_type = FILL and COPY modes, bot right corner coords are inclusive, so -1
 			RDP_FillRectangle(&command_buffer[16], rx, ry, rw, rh);
 

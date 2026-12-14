@@ -2,6 +2,22 @@
 #include "linalg.h"
 #include "math.h"
 
+void Vec4f_Set(float x, float y, float z, float w, Vec4f out)
+{
+	out[0] = x;
+	out[1] = y;
+	out[2] = z;
+	out[3] = w;
+}
+
+void Vec4f_Set3(float x, float y, float z, Vec4f out)
+{
+	out[0] = x;
+	out[1] = y;
+	out[2] = z;
+	out[3] = 0.0f;
+}
+
 void Vec4f_Cross3(const Vec4f v1, const Vec4f v2, Vec4f out)
 {
 	out[0] = (v1[1] * v2[2]) - (v1[2] * v2[1]);
@@ -85,6 +101,14 @@ void Vec4f_Negate(const Vec4f v, Vec4f out)
 	out[1] = -v[1];
 	out[2] = -v[2];
 	out[3] = -v[3];
+}
+
+void Vec4f_Transform(const Vec4f v, const Mat4x4f m, Vec4f out)
+{
+	out[0] = (m[0][0] * v[0]) + (m[1][0] * v[1]) + (m[2][0] * v[2]) + (m[3][0] * v[3]);
+	out[1] = (m[0][1] * v[0]) + (m[1][1] * v[1]) + (m[2][1] * v[2]) + (m[3][1] * v[3]);
+	out[2] = (m[0][2] * v[0]) + (m[1][2] * v[1]) + (m[2][2] * v[2]) + (m[3][2] * v[3]);
+	out[3] = (m[0][3] * v[0]) + (m[1][3] * v[1]) + (m[2][3] * v[2]) + (m[3][3] * v[3]);
 }
 
 void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out)

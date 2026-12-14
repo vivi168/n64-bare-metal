@@ -23,6 +23,9 @@ struct Mat4x4s {
 };
 
 // Vector
+void Vec4f_Set(float x, float y, float z, float w, Vec4f out);
+void Vec4f_Set3(float x, float y, float z, Vec4f out);
+
 void Vec4f_Cross3(const Vec4f v1, const Vec4f v2, Vec4f out);
 float Vec4f_Dot3(const Vec4f v1, const Vec4f v2);
 float Vec4f_Length3(const Vec4f v);
@@ -35,6 +38,7 @@ void Vec4f_Add(const Vec4f v1, const Vec4f v2, Vec4f out);
 void Vec4f_Subtract(const Vec4f v1, const Vec4f v2, Vec4f out);
 void Vec4f_Multiply(const Vec4f v1, const Vec4f v2, Vec4f out);
 void Vec4f_Negate(const Vec4f v, Vec4f out);
+void Vec4f_Transform(const Vec4f v, const Mat4x4f m, Vec4f out);
 
 // Quaternion
 void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out);
