@@ -7,8 +7,14 @@ struct Vec2f {
 	float y;
 };
 
-// TODO
-struct CommandAllocator;
+// Simple arena allocator
+// ideally should be private/opaque though... no malloc yet...
+struct CommandAllocator {
+	union RSPCommand* arena;
+	union RSPCommand* next;
+	uint32_t capacity;
+	// ensure last command is a syncfull? what if we go over capacity and did not emit sync full? => osef+gitgud
+};
 
 // RDP commands share the same layout (64 bits word)
 union RSPCommand {
@@ -19,6 +25,13 @@ union RSPCommand {
 		uint32_t w1;
 	};
 };
+
+void CommandAllocator_Init(struct CommandAllocator* allocator, union RSPCommand* arena, uint32_t capacity);
+void CommandAllocator_Reset(struct CommandAllocator* allocator);
+union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, uint32_t nc);
+
+
+// --------
 
 // Helpers
 

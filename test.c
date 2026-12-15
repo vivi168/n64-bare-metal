@@ -72,6 +72,11 @@ static _Alignas(16) uint32_t PIF_JoyState[16];
 
 static _Alignas(16) uint32_t ISSOU[8];
 
+#define CB_COUNT 2
+#define CB_MAX_CMD_COUNT 8192
+static _Alignas(16) union RSPCommand g_CommandBuffers[CB_COUNT][CB_MAX_CMD_COUNT];
+static struct CommandAllocator g_CommandAllocators[CB_COUNT];
+
 union JoyState
 {
 	struct {
@@ -420,6 +425,9 @@ void main(void)
 	Mat4x4f_Multiply(model, vp, mvp);
 	Transform(mvp, cube, cubeCS, 36);
 
+	CommandAllocator_Init(&g_CommandAllocators[0], g_CommandBuffers[0], CB_MAX_CMD_COUNT);
+	CommandAllocator_Init(&g_CommandAllocators[1], g_CommandBuffers[1], CB_MAX_CMD_COUNT);
+
 	for (;;) {
 		poll_joypad();
 
@@ -456,79 +464,36 @@ void main(void)
 			v1y += 1.5f;
 		}
 
-		// hardcode some RDP commands
+		// allocate some RDP commands
 		{
-			static _Alignas(16) union RSPCommand command_buffers[2][18] = {
-				{
-					RDP_SET_SCISSOR(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H), 0, 0),
-					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
-					RDP_SET_COLOR_IMAGE(0, 0, 0, 0), // placeholder
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
-					RDP_FILL_RECTANGLE(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H)),
-
-					// left major
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),
-					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),  // placeholder
-
-					// right major
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x55, 0xaa, 0xaa, 0))),
-					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),  // placeholder
-
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x4a, 0x73, 0xd5, 0))),
-					RDP_FILL_RECTANGLE(0, 0, 0, 0),  // placeholder
-
-					RDP_SYNC_FULL(),
-				},
-				{
-					RDP_SET_SCISSOR(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H), 0, 0),
-					RDP_SET_OTHER_MODES(SET_OTHER_MODE_CYCLE_FILL),
-					RDP_SET_COLOR_IMAGE(0, 0, 0, 0),
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x00, 0xff, 0))),
-					RDP_FILL_RECTANGLE(0, 0, F_TO_Qx_2(SCREEN_W), F_TO_Qx_2(SCREEN_H)),
-
-					// left major
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0xff, 0x80, 0x40, 0))),
-					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-
-					// right major
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x55, 0xaa, 0xaa, 0))),
-					RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-
-					RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(0x4a, 0x73, 0xd5, 0))),
-					RDP_FILL_RECTANGLE(0, 0, 0, 0),
-
-					RDP_SYNC_FULL(),
-				}
-			};
-
 			void* colorImage = Swapchain_NextImage(&backBufferIdx);
-			union RSPCommand* command_buffer = command_buffers[backBufferIdx];
+			struct CommandAllocator* allocator = &g_CommandAllocators[backBufferIdx];
 
-			RDP_SetColorImage(&command_buffer[2], 0, 2, 320, PHYSADDR(colorImage));
-			Triangle(&command_buffer[6], &cubeCS[6]);
-			// RDP_FillTriangle(&command_buffer[6],
-			// 		(struct Vec2f){274.13, 100},
-			// 		(struct Vec2f){118, 26.123},
-			// 		(struct Vec2f){81.123, 216}
-			// 		);
-			Triangle(&command_buffer[11], &cubeCS[9]);
-			// RDP_FillTriangle(&command_buffer[11],
-			// 		(struct Vec2f){274.92, v1y},
-			// 		(struct Vec2f){81.123, 216},
-			// 		(struct Vec2f){264.6, 204.1337}
-			// 		);
-			// in cycle_type = FILL and COPY modes, bot right corner coords are inclusive, so -1
-			RDP_FillRectangle(&command_buffer[16], rx, ry, rw, rh);
+			CommandAllocator_Reset(allocator);
+			union RSPCommand* nextCmd = CommandAllocator_Allocate(allocator, 5);
 
-			// now that we wait just before submitting RDP(later RSP) work, we actually make use of the
-			// above double command buffer. we wait til next vblank, so RDP work starts at about the same
-			// time as the next mainloop iteration => we run game logic and build frame N+1 command buffer
-			// while the RDP is busy rendering frame N
-			// TODO: have a cmd buffer FIFO (a bit like dx9 maximum frame latency) so in case the CPU
-			// run slow, we have frames in reserve to show next? (eg, 3 cmd buffers, 2 frame buffers)
+                        RDP_SetScissor(&nextCmd[0], 0, 0, SCREEN_W, SCREEN_H);
+                        RDP_SetOtherModes(&nextCmd[1], SET_OTHER_MODE_CYCLE_FILL);
+                        RDP_SetColorImage(&nextCmd[2], 0, 2, 320, PHYSADDR(colorImage));
+                        RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff);
+                        RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W, SCREEN_H);
+
+                        nextCmd = CommandAllocator_Allocate(allocator, 5);
+                        RDP_SetFillColor(&nextCmd[0], 0xff, 0x80, 0x40);
+                        Triangle(&nextCmd[1], &cubeCS[6]);
+
+                        nextCmd = CommandAllocator_Allocate(allocator, 5);
+                        RDP_SetFillColor(&nextCmd[0], 0x55, 0xaa, 0xaa);
+                        Triangle(&nextCmd[1], &cubeCS[12]);
+
+                        nextCmd = CommandAllocator_Allocate(allocator, 3);
+                        RDP_SetFillColor(&nextCmd[0], 0x4a, 0x73, 0xd5);
+                        RDP_FillRectangle(&nextCmd[1], rx, ry, rw, rh);
+                        RDP_SyncFull(&nextCmd[2]);
+
 			Swapchain_Present();
-			*DPC_START = PHYSADDR(command_buffer);
-			*DPC_END = PHYSADDR(command_buffer) + sizeof(command_buffers[backBufferIdx]);
+			*DPC_START = PHYSADDR(allocator->arena);
+			*DPC_END = PHYSADDR(allocator->next);
 		}
 	}
 }

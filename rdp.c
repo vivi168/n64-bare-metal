@@ -4,6 +4,30 @@
 #include "math.h"
 #include "rdp.h"
 
+void CommandAllocator_Init(struct CommandAllocator* allocator, union RSPCommand* arena, uint32_t capacity)
+{
+	allocator->arena = arena;
+	allocator->next = arena;
+	allocator->capacity = capacity;
+}
+
+void CommandAllocator_Reset(struct CommandAllocator* allocator)
+{
+	allocator->next = allocator->arena;
+}
+
+union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, uint32_t nc)
+{
+	// TODO: in debug assert somehow we are not over capacity
+
+	union RSPCommand* next = allocator->next;
+	allocator->next += nc;
+
+	return next;
+}
+
+// --------
+
 static inline uint32_t f_to_s11_2(float x)
 {
 	int32_t v = (int32_t)floorf(x * 4.f);
