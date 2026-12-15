@@ -288,6 +288,7 @@ void Transform(const Mat4x4f mat, const Vec4f* vb, Vec4f* vbOut, int numVert)
 }
 
 // TODO: this belongs on the RSP
+// TODO: Sutherland–Hodgman clipping
 void Triangle(struct CommandAllocator* allocator, Vec4f* cs, uint8_t r, uint8_t g, uint8_t b)
 {
 	struct Vec2f t[3];
@@ -343,7 +344,7 @@ void main(void)
 	{
 		enable_interrupts();
 		*MI_MASK = (1<<11) | (1<<7) | (1<<3) | (1<<1); // enable DP full sync, VI, SP, SI interrupts
-							  						   // FIXME: use some defines...
+							       // FIXME: use some defines...
 	}
 
 	// RSP test
@@ -394,6 +395,15 @@ void main(void)
 		{-1.f, -1.f, -1.f, 1.f}, { 1.f, -1.f,  1.f, 1.f}, {-1.f, -1.f,  1.f, 1.f}, // 33
 	};
 
+	static const uint8_t cubeColors[6][3] = {
+		{ 229, 51, 51},
+		{ 51, 204, 76 },
+		{ 51, 102, 229},
+		{ 229, 178, 51 },
+		{ 178, 76, 229},
+		{ 51, 204, 204 },
+	};
+
 	static Vec4f cubeCS[36] = {0};
 
 	// look at
@@ -403,7 +413,7 @@ void main(void)
 		float pitch = 0.f;
 		float r = cosf(pitch);
 		Vec4f_Set3(sinf(yaw) * r, sinf(pitch), cosf(yaw) * r, front);
-		Vec4f_Set3(0.f, 0.f, 10.f, position);
+		Vec4f_Set3(0.f, 0.f, 5.f, position);
 		Vec4f_Set3(0.f, 1.f, 0.f, worldUp);
 
 		Vec4f_Normalize3(front, front);
@@ -413,19 +423,25 @@ void main(void)
 
 	Mat4x4f_Identity(model);
 	Mat4x4f rotX, rotY;
-	Mat4x4f_RotationX(0.3f, rotX);
-	Mat4x4f_RotationY(0.5f, rotY);
-	Mat4x4f_Multiply(rotY, rotX, model);
+	float theta = 0.5f;
 
-	Mat4x4f_Multiply(view, projection, vp);
-	Mat4x4f_Multiply(model, vp, mvp);
-	Transform(mvp, cube, cubeCS, 36);
 
 	CommandAllocator_Init(&g_CommandAllocators[0], g_CommandBuffers[0], CB_MAX_CMD_COUNT);
 	CommandAllocator_Init(&g_CommandAllocators[1], g_CommandBuffers[1], CB_MAX_CMD_COUNT);
 
 	for (;;) {
 		poll_joypad();
+
+		{
+			theta += 0.01f;
+			Mat4x4f_RotationX(0.3f, rotX);
+			Mat4x4f_RotationY(0.5f + theta, rotY);
+			Mat4x4f_Multiply(rotY, rotX, model);
+
+			Mat4x4f_Multiply(view, projection, vp);
+			Mat4x4f_Multiply(model, vp, mvp);
+			Transform(mvp, cube, cubeCS, 36);
+		}
 
 		if (buttonsHeld.d_up) {
 			ry--;
@@ -468,24 +484,21 @@ void main(void)
 			CommandAllocator_Reset(allocator);
 			union RSPCommand* nextCmd = CommandAllocator_Allocate(allocator, 5);
 
-                        RDP_SetScissor(&nextCmd[0], 0, 0, SCREEN_W, SCREEN_H);
-                        RDP_SetOtherModes(&nextCmd[1], SET_OTHER_MODE_CYCLE_FILL);
-                        RDP_SetColorImage(&nextCmd[2], 0, 2, 320, PHYSADDR(colorImage));
-                        RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff);
-                        RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W, SCREEN_H);
+			RDP_SetScissor(&nextCmd[0], 0, 0, SCREEN_W, SCREEN_H);
+			RDP_SetOtherModes(&nextCmd[1], SET_OTHER_MODE_CYCLE_FILL);
+			RDP_SetColorImage(&nextCmd[2], 0, 2, 320, PHYSADDR(colorImage));
+			RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff);
+			RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W, SCREEN_H);
 
-                        // nextCmd = CommandAllocator_Allocate(allocator, 5);
-                        // RDP_SetFillColor(&nextCmd[0], 0xff, 0x80, 0x40);
-                        Triangle(allocator, &cubeCS[6], 0xff, 0x80, 0x40);
+			for (int i = 0; i < 12; i++) {
+				int c = (i>>1);
+				Triangle(allocator, &cubeCS[i*3], cubeColors[c][0], cubeColors[c][1], cubeColors[c][2]);
+			}
 
-                        // nextCmd = CommandAllocator_Allocate(allocator, 5);
-                        // RDP_SetFillColor(&nextCmd[0], 0x55, 0xaa, 0xaa);
-                        Triangle(allocator, &cubeCS[12], 0x55, 0xaa, 0xaa);
-
-                        nextCmd = CommandAllocator_Allocate(allocator, 3);
-                        RDP_SetFillColor(&nextCmd[0], 0x4a, 0x73, 0xd5);
-                        RDP_FillRectangle(&nextCmd[1], rx, ry, rw, rh);
-                        RDP_SyncFull(&nextCmd[2]);
+			nextCmd = CommandAllocator_Allocate(allocator, 3);
+			RDP_SetFillColor(&nextCmd[0], 0x4a, 0x73, 0xd5);
+			RDP_FillRectangle(&nextCmd[1], rx, ry, rw, rh);
+			RDP_SyncFull(&nextCmd[2]);
 
 			Swapchain_Present();
 			*DPC_START = PHYSADDR(allocator->arena);
