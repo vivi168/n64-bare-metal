@@ -113,14 +113,14 @@ void *memcpy(void *d, const void *s, size_t n)
 
 void *memset(void *d, int c, size_t n)
 {
-       uint8_t *dst = (uint8_t *)d;
-       uint8_t val = (uint8_t)c;
+	uint8_t *dst = (uint8_t *)d;
+	uint8_t val = (uint8_t)c;
 
-       while (n--) {
-               *dst++ = val;
-       }
+	while (n--) {
+		*dst++ = val;
+	}
 
-       return d;
+	return d;
 }
 
 extern void init_interrupts(void);
