@@ -288,17 +288,13 @@ void Transform(const Mat4x4f mat, const Vec4f* vb, Vec4f* vbOut, int numVert)
 }
 
 // TODO: this belongs on the RSP
-void Triangle(union RSPCommand *cmdListDest, Vec4f* cs)
+void Triangle(struct CommandAllocator* allocator, Vec4f* cs, uint8_t r, uint8_t g, uint8_t b)
 {
 	struct Vec2f t[3];
 
 	for (int i = 0; i < 3; i++) {
 		float w = cs[i][3];
 		if (w <= 0) {
-triangle_noop:
-			// RDP_FILL_TRIANGLE(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-			volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
-			memset(p, 0, sizeof(union RSPCommand) * 4);
 			return;
 		}
 
@@ -314,12 +310,12 @@ triangle_noop:
 	// CCW backface culling
 	float area = (t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[1].y - t[0].y) * (t[2].x - t[0].x);
 	if (area >= 0.f) {
-		// quick POC, no proper command allocator so no choice but emit NOOP...
-		// TODO: quick arena allocator next to get rid of this? or go straight to RSP...
-		goto triangle_noop;
+		return;
 	}
 
-	RDP_FillTriangle(cmdListDest, t[0], t[1], t[2]);
+	union RSPCommand *nextCmd = CommandAllocator_Allocate(allocator, 5);
+	RDP_SetFillColor(&nextCmd[0], r, g, b);
+	RDP_FillTriangle(&nextCmd[1], t[0], t[1], t[2]);
 }
 
 void main(void)
@@ -478,13 +474,13 @@ void main(void)
                         RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff);
                         RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W, SCREEN_H);
 
-                        nextCmd = CommandAllocator_Allocate(allocator, 5);
-                        RDP_SetFillColor(&nextCmd[0], 0xff, 0x80, 0x40);
-                        Triangle(&nextCmd[1], &cubeCS[6]);
+                        // nextCmd = CommandAllocator_Allocate(allocator, 5);
+                        // RDP_SetFillColor(&nextCmd[0], 0xff, 0x80, 0x40);
+                        Triangle(allocator, &cubeCS[6], 0xff, 0x80, 0x40);
 
-                        nextCmd = CommandAllocator_Allocate(allocator, 5);
-                        RDP_SetFillColor(&nextCmd[0], 0x55, 0xaa, 0xaa);
-                        Triangle(&nextCmd[1], &cubeCS[12]);
+                        // nextCmd = CommandAllocator_Allocate(allocator, 5);
+                        // RDP_SetFillColor(&nextCmd[0], 0x55, 0xaa, 0xaa);
+                        Triangle(allocator, &cubeCS[12], 0x55, 0xaa, 0xaa);
 
                         nextCmd = CommandAllocator_Allocate(allocator, 3);
                         RDP_SetFillColor(&nextCmd[0], 0x4a, 0x73, 0xd5);
