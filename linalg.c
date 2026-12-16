@@ -2,6 +2,14 @@
 #include "linalg.h"
 #include "math.h"
 
+void Vec4f_Copy(const Vec4f a, Vec4f out)
+{
+	out[0] = a[0];
+	out[1] = a[1];
+	out[2] = a[2];
+	out[3] = a[3];
+}
+
 void Vec4f_Set(float x, float y, float z, float w, Vec4f out)
 {
 	out[0] = x;
@@ -95,6 +103,15 @@ void Vec4f_Multiply(const Vec4f v1, const Vec4f v2, Vec4f out)
 }
 
 // Ok in place
+void Vec4f_Lerp(const Vec4f a, const Vec4f b, float t, Vec4f out)
+{
+	out[0] = a[0] + t * (b[0] - a[0]);
+	out[1] = a[1] + t * (b[1] - a[1]);
+	out[2] = a[2] + t * (b[2] - a[2]);
+	out[3] = a[3] + t * (b[3] - a[3]);
+}
+
+// Ok in place
 void Vec4f_Negate(const Vec4f v, Vec4f out)
 {
 	out[0] = -v[0];
@@ -103,12 +120,17 @@ void Vec4f_Negate(const Vec4f v, Vec4f out)
 	out[3] = -v[3];
 }
 
+// Ok in place
 void Vec4f_Transform(const Vec4f v, const Mat4x4f m, Vec4f out)
 {
-	out[0] = (m[0][0] * v[0]) + (m[1][0] * v[1]) + (m[2][0] * v[2]) + (m[3][0] * v[3]);
-	out[1] = (m[0][1] * v[0]) + (m[1][1] * v[1]) + (m[2][1] * v[2]) + (m[3][1] * v[3]);
-	out[2] = (m[0][2] * v[0]) + (m[1][2] * v[1]) + (m[2][2] * v[2]) + (m[3][2] * v[3]);
-	out[3] = (m[0][3] * v[0]) + (m[1][3] * v[1]) + (m[2][3] * v[2]) + (m[3][3] * v[3]);
+	float x = v[0];
+	float y = v[1];
+	float z = v[2];
+	float w = v[3];
+	out[0] = (m[0][0] * x) + (m[1][0] * y) + (m[2][0] * z) + (m[3][0] * w);
+	out[1] = (m[0][1] * x) + (m[1][1] * y) + (m[2][1] * z) + (m[3][1] * w);
+	out[2] = (m[0][2] * x) + (m[1][2] * y) + (m[2][2] * z) + (m[3][2] * w);
+	out[3] = (m[0][3] * x) + (m[1][3] * y) + (m[2][3] * z) + (m[3][3] * w);
 }
 
 void Quat_RotationRollPitchYaw(float pitch, float yaw, float roll, Vec4f out)

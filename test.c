@@ -6,6 +6,7 @@
 #include "linalg.h"
 #include "swapchain.h"
 #include "rdp.h"
+#include "camera.h"
 
 // Cache related
 #define I_CACHE          0
@@ -287,36 +288,154 @@ void Transform(const Mat4x4f mat, const Vec4f* vb, Vec4f* vbOut, int numVert)
 	}
 }
 
+// Sutherland-Hodgman clipping
 // TODO: this belongs on the RSP
-// TODO: Sutherland–Hodgman clipping
-void Triangle(struct CommandAllocator* allocator, Vec4f* cs, uint8_t r, uint8_t g, uint8_t b)
+
+#define NUM_PLANES 6
+#define MAX_CLIP_VERTS (3 + NUM_PLANES)
+
+float PlaneDistance(const Vec4f v, int plane)
 {
-	struct Vec2f t[3];
+	switch (plane) {
+	case 0: return  v[0] + v[3]; // left:   x >= -w
+	case 1: return -v[0] + v[3]; // right:  x <=  w
+	case 2: return  v[1] + v[3]; // bottom: y >= -w
+	case 3: return -v[1] + v[3]; // top:    y <=  w
+	case 4: return  v[2];        // near:   z >=  0
+	case 5: return -v[2] + v[3]; // far:    z <=  w
+	default: return 0.0f;
+	}
+}
 
-	for (int i = 0; i < 3; i++) {
-		float w = cs[i][3];
-		if (w <= 0) {
-			return;
-		}
+uint8_t OutCode(const Vec4f v)
+{
+	uint8_t c = 0;
 
-		float invW = 1.0f / w;
-		float ndcX = cs[i][0] * invW;
-		float ndcY = cs[i][1] * invW;
-		float ndcZ = cs[i][2] * invW; // [0, 1]
-
-		t[i].x = (ndcX *  0.5f + 0.5f) * SCREEN_W;
-		t[i].y = (ndcY * -0.5f + 0.5f) * SCREEN_H; // flip y
+	for (int i = 0; i < NUM_PLANES; i++) {
+		c |= (uint8_t)((PlaneDistance(v, i) < 0.0f) << i);
 	}
 
-	// CCW backface culling
-	float area = (t[1].x - t[0].x) * (t[2].y - t[0].y) - (t[1].y - t[0].y) * (t[2].x - t[0].x);
-	if (area >= 0.f) {
+	return c;
+}
+
+int ClipPolygonAgainstPlane(Vec4f* in, int inCount, int plane, Vec4f* out)
+{
+	if (inCount == 0) {
+		return 0;
+	}
+
+	int outCount = 0;
+	const float* prev = in[inCount - 1];
+	float prevDist = PlaneDistance(prev, plane);
+	int prevInside = (prevDist >= 0.0f);
+
+	for (int i = 0; i < inCount; i++) {
+		const float* curr = in[i];
+		float currDist = PlaneDistance(curr, plane);
+		int currInside = (currDist >= 0.0f);
+
+		if (currInside) {
+			if (!prevInside) {
+				float t = currDist / (currDist - prevDist);
+				// assert outcout < MAX_CLIP_VERTS ?
+				Vec4f_Lerp(curr, prev, t, out[outCount++]);
+			}
+
+			// assert outcout < MAX_CLIP_VERTS ?
+			Vec4f_Copy(curr, out[outCount++]);
+		} else if (prevInside) {
+			float t = prevDist / (prevDist - currDist);
+			// assert outcout < MAX_CLIP_VERTS ?
+			Vec4f_Lerp(prev, curr, t, out[outCount++]);
+		}
+
+		prev = curr;
+		prevDist = currDist;
+		prevInside = currInside;
+	}
+
+	return outCount;
+}
+
+float DetXYW(const Vec4f a, const Vec4f b, const Vec4f c)
+{
+	return    a[0] * (b[1] * c[3] - c[1] * b[3])
+		- a[1] * (b[0] * c[3] - c[0] * b[3])
+		+ a[3] * (b[0] * c[1] - c[0] * b[1]);
+}
+
+void Triangle(struct CommandAllocator* allocator, const Vec4f* cs, uint8_t r, uint8_t g, uint8_t b)
+{
+	// trivial accept/reject via outcodes (Cohen-Sutherland)
+	uint8_t c0 = OutCode(cs[0]);
+	uint8_t c1 = OutCode(cs[1]);
+	uint8_t c2 = OutCode(cs[2]);
+
+	// all vertices are outside at least one shared plane (trivial reject)
+	if (c0 & c1 & c2) {
 		return;
 	}
 
-	union RSPCommand *nextCmd = CommandAllocator_Allocate(allocator, 5);
-	RDP_SetFillColor(&nextCmd[0], r, g, b);
-	RDP_FillTriangle(&nextCmd[1], t[0], t[1], t[2]);
+	// if this is true, all vertices are inside all 6 planes (trivial accept)
+	uint8_t orCode = c0 | c1 | c2;
+
+	// CCW backface culling
+	if (DetXYW(cs[0], cs[1], cs[2]) <= 0.0f) {
+		return;
+	}
+
+	// clipping
+	Vec4f bufA[MAX_CLIP_VERTS];
+	Vec4f bufB[MAX_CLIP_VERTS];
+
+	for (int i = 0; i < 3; i++) {
+		Vec4f_Copy(cs[i], bufA[i]);
+	}
+
+	int count = 3;
+	Vec4f* src = bufA;
+	Vec4f* dst = bufB;
+
+	for (int plane = 0; plane < NUM_PLANES && orCode; plane++) {
+		if (!(orCode & (1 << plane))) {
+			continue;
+		}
+
+		count = ClipPolygonAgainstPlane(src, count, plane, dst);
+
+		if (count < 3) {
+			return;
+		}
+
+		Vec4f* tmp = src;
+		src = dst;
+		dst = tmp;
+	}
+
+	// ndc -> screen space projection
+	struct Vec2f screen[MAX_CLIP_VERTS];
+	for (int i = 0; i < count; i++) {
+		if (src[i][3] <= 1e-6f) {
+			return;
+		}
+
+		float invW = 1.0f / src[i][3];
+		float ndcX = src[i][0] * invW;
+		float ndcY = src[i][1] * invW;
+		// float ndcZ = src[i][2] * invW; // [0, 1]
+
+		screen[i].x = (ndcX *  0.5f + 0.5f) * SCREEN_W;
+		screen[i].y = (ndcY * -0.5f + 0.5f) * SCREEN_H; // flip y
+	}
+
+	// emit triangle fan
+	int triCount = count - 2;
+	union RSPCommand* cmd = CommandAllocator_Allocate(allocator, 1 + 4 * triCount);
+	RDP_SetFillColor(&cmd[0], r, g, b);
+
+	for (int i = 0; i < triCount; i++) {
+		RDP_FillTriangle(&cmd[1 + 4 * i], screen[0], screen[i + 1], screen[i + 2]);
+	}
 }
 
 void main(void)
@@ -362,8 +481,6 @@ void main(void)
 		rsp_start();
 	}
 
-	float v1y = 100.26f;
-
 	uint32_t backBufferIdx;
 
 	Mat4x4f projection, view, model, vp, mvp;
@@ -406,25 +523,12 @@ void main(void)
 
 	static Vec4f cubeCS[36] = {0};
 
-	// look at
-	{
-		Vec4f front, position, worldUp;
-		float yaw = LINALG_PI;
-		float pitch = 0.f;
-		float r = cosf(pitch);
-		Vec4f_Set3(sinf(yaw) * r, sinf(pitch), cosf(yaw) * r, front);
-		Vec4f_Set3(0.f, 0.f, 5.f, position);
-		Vec4f_Set3(0.f, 1.f, 0.f, worldUp);
-
-		Vec4f_Normalize3(front, front);
-
-		Mat4x4f_LookToRH(position, front, worldUp, view);
-	}
+	struct Camera camera;
+	Camera_Init(&camera);
 
 	Mat4x4f_Identity(model);
 	Mat4x4f rotX, rotY;
 	float theta = 0.5f;
-
 
 	CommandAllocator_Init(&g_CommandAllocators[0], g_CommandBuffers[0], CB_MAX_CMD_COUNT);
 	CommandAllocator_Init(&g_CommandAllocators[1], g_CommandBuffers[1], CB_MAX_CMD_COUNT);
@@ -437,10 +541,6 @@ void main(void)
 			Mat4x4f_RotationX(0.3f, rotX);
 			Mat4x4f_RotationY(0.5f + theta, rotY);
 			Mat4x4f_Multiply(rotY, rotX, model);
-
-			Mat4x4f_Multiply(view, projection, vp);
-			Mat4x4f_Multiply(model, vp, mvp);
-			Transform(mvp, cube, cubeCS, 36);
 		}
 
 		if (buttonsHeld.d_up) {
@@ -469,11 +569,44 @@ void main(void)
 			ry = SCREEN_H - rh;
 		}
 
-		if (buttonsPressed.c_up) {
-			v1y -= 1.5f;
-		}
-		if (buttonsPressed.c_down) {
-			v1y += 1.5f;
+		{
+			// if (buttonsHeld.c_left) {
+			// 	camera.yaw += 0.1;
+			// }
+			// if (buttonsHeld.c_right) {
+			// 	camera.yaw -= 0.1;
+			// }
+
+			float sy, cy;
+			Scalar_SinCos(camera.yaw, &sy, &cy);
+			float forwardX = sy;
+			float forwardZ = cy;
+			float rightX = -cy;
+			float rightZ = sy;
+
+			if (buttonsHeld.c_up) {
+				camera.position[0] += forwardX * 0.1f;
+				camera.position[2] += forwardZ * 0.1f;
+			}
+			if (buttonsHeld.c_down) {
+				camera.position[0] -= forwardX * 0.1f;
+				camera.position[2] -= forwardZ * 0.1f;
+			}
+			if (buttonsHeld.c_left) {
+				camera.position[0] -= rightX * 0.1f;
+				camera.position[2] -= rightZ * 0.1f;
+			}
+			if (buttonsHeld.c_right) {
+				camera.position[0] += rightX * 0.1f;
+				camera.position[2] += rightZ * 0.1f;
+			}
+
+
+			Camera_LookAt(&camera, view);
+
+			Mat4x4f_Multiply(view, projection, vp);
+			Mat4x4f_Multiply(model, vp, mvp);
+			Transform(mvp, cube, cubeCS, 36);
 		}
 
 		// allocate some RDP commands
