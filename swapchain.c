@@ -48,7 +48,7 @@ static void InitVI(void)
 	*VI_H_VIDEO = 0x6C02EC; // H_START=108, H_END=748 (typical NTSC values)
 	*VI_V_VIDEO = 0x2501FF; // V_START=37, V_END=511 (typical NTSC values)
 	*VI_V_BURST = 0xE0204; // V_BURST_START=14, V_BURST_END=516 (typical NTSC values)
-	*VI_X_SCALE = 512; // X_SCALE=0.5 (2.10 format)
+	*VI_X_SCALE = 513; // X_SCALE=0.5 (2.10 format) // 512+1 VI NTSC bug workaround when AA_MODE == REPLICATE, X_SCALE <= 512, H_START < 128
 	*VI_Y_SCALE = 1024; // Y_SCALE=1 (2.10 format)
 }
 
@@ -111,6 +111,6 @@ void Swapchain_Present(void)
 
 	g_Swapchain.frameBuffers[g_Swapchain.nextBufferIdx].state = FB_PENDING;
 	g_Swapchain.nextBufferIdx ^= 1;
-	
+
 	// later submit queue from here?
 }
