@@ -129,6 +129,13 @@ void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec
 	p[3].w1 = cmd[3].w1;
 }
 
+void RDP_SyncPipe(union RSPCommand* cmdListDest)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RDP_SYNC_PIPE();
+}
+
 void RDP_SyncFull(union RSPCommand* cmdListDest)
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
@@ -157,11 +164,25 @@ void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float wi
 	*p = (union RSPCommand)RDP_FILL_RECTANGLE(F_TO_Qx_2(x), F_TO_Qx_2(y), F_TO_Qx_2(x + width), F_TO_Qx_2(y + height));
 }
 
-void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b)
+void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	*p = (union RSPCommand)RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(r, g, b, 0)));
+	*p = (union RSPCommand)RDP_SET_FILL_COLOR(RDP_C16(RDP_RGBA5551(r, g, b, a)));
+}
+
+void RDP_SetPrimColor(union RSPCommand* cmdListDest, uint8_t minLevel, uint8_t primLODFrac, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RDP_SET_PRIM_COLOR(minLevel, primLODFrac, RDP_RGBA8888(r, g, b, a));
+}
+
+void RDP_SetCombineMode(union RSPCommand* cmdListDest, uint8_t rgb_a1, uint8_t rgb_b1, uint8_t rgb_c1, uint8_t rgb_d1, uint8_t a_a1, uint8_t a_b1, uint8_t a_c1, uint8_t a_d1, uint8_t rgb_a2, uint8_t rgb_b2, uint8_t rgb_c2, uint8_t rgb_d2, uint8_t a_a2, uint8_t a_b2, uint8_t a_c2, uint8_t a_d2)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RDP_SET_COMBINE_MODE(rgb_a1, rgb_b1, rgb_c1, rgb_d1, a_a1, a_b1, a_c1, a_d1, rgb_a2, rgb_b2, rgb_c2, rgb_d2, a_a2, a_b2, a_c2, a_d2);
 }
 
 void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr)

@@ -173,10 +173,98 @@ union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, 
 
 // 0x2F Set Other Modes
 
-// TODO: add the rest
-#define SET_OTHER_MODE_CYCLE_2    ((uint64_t)1 << 52)
-#define SET_OTHER_MODE_CYCLE_COPY ((uint64_t)2 << 52)
-#define SET_OTHER_MODE_CYCLE_FILL ((uint64_t)3 << 52)
+#define OTHER_MODES_ALPHA_COMPARE_EN (1ULL<<0)
+#define OTHER_MODES_DITHER_ALPHA_EN  (1ULL<<1)
+#define OTHER_MODES_Z_SOURCE_SEL     (1ULL<<2)
+#define OTHER_MODES_ANTIALIAS_EN     (1ULL<<3)
+#define OTHER_MODES_Z_COMPARE_EN     (1ULL<<4)
+#define OTHER_MODES_Z_UPDATE_EN      (1ULL<<5)
+#define OTHER_MODES_IMAGE_READ_EN    (1ULL<<6)
+#define OTHER_MODES_COLOR_ON_CVG     (1ULL<<7)
+
+#define OTHER_MODES_CVG_DEST_CLAMP 0
+#define OTHER_MODES_CVG_DEST_WRAP  (1ULL<<8)
+#define OTHER_MODES_CVG_DEST_ZAP   (2ULL<<8)
+#define OTHER_MODES_CVG_DEST_SAVE  (3ULL<<8)
+
+#define OTHER_MODES_Z_MODE_OPAQUE           0
+#define OTHER_MODES_Z_MODE_INTERPENETRATING (1ULL<<10)
+#define OTHER_MODES_Z_MODE_TRANSPARENT      (2ULL<<10)
+#define OTHER_MODES_Z_MODE_DECAL            (3ULL<<10)
+
+#define OTHER_MODES_CVG_TIMES_ALPHA  (1ULL<<12)
+#define OTHER_MODES_ALPHA_CVG_SELECT (1ULL<<13)
+#define OTHER_MODES_FORCE_BLEND      (1ULL<<14)
+
+#define OTHER_MODES_B_M2B_1_0 0
+#define OTHER_MODES_B_M2B_1_1 (1ULL<<16)
+#define OTHER_MODES_B_M2B_1_2 (2ULL<<16)
+#define OTHER_MODES_B_M2B_1_3 (3ULL<<16)
+
+#define OTHER_MODES_B_M2B_0_0 0
+#define OTHER_MODES_B_M2B_0_1 (1ULL<<18)
+#define OTHER_MODES_B_M2B_0_2 (2ULL<<18)
+#define OTHER_MODES_B_M2B_0_3 (3ULL<<18)
+
+#define OTHER_MODES_B_M2A_1_0 0
+#define OTHER_MODES_B_M2A_1_1 (1ULL<<20)
+#define OTHER_MODES_B_M2A_1_2 (2ULL<<20)
+#define OTHER_MODES_B_M2A_1_3 (3ULL<<20)
+
+#define OTHER_MODES_B_M2A_0_0 0
+#define OTHER_MODES_B_M2A_0_1 (1ULL<<22)
+#define OTHER_MODES_B_M2A_0_2 (2ULL<<22)
+#define OTHER_MODES_B_M2A_0_3 (3ULL<<22)
+
+#define OTHER_MODES_B_M1B_1_0 0
+#define OTHER_MODES_B_M1B_1_1 (1ULL<<24)
+#define OTHER_MODES_B_M1B_1_2 (2ULL<<24)
+#define OTHER_MODES_B_M1B_1_3 (3ULL<<24)
+
+#define OTHER_MODES_B_M1B_0_0 0
+#define OTHER_MODES_B_M1B_0_1 (1ULL<<26)
+#define OTHER_MODES_B_M1B_0_2 (2ULL<<26)
+#define OTHER_MODES_B_M1B_0_3 (3ULL<<26)
+
+#define OTHER_MODES_B_M1A_1_0 0
+#define OTHER_MODES_B_M1A_1_1 (1ULL<<28)
+#define OTHER_MODES_B_M1A_1_2 (2ULL<<28)
+#define OTHER_MODES_B_M1A_1_3 (3ULL<<28)
+
+#define OTHER_MODES_B_M1A_0_0 0
+#define OTHER_MODES_B_M1A_0_1 (1ULL<<30)
+#define OTHER_MODES_B_M1A_0_2 (2ULL<<30)
+#define OTHER_MODES_B_M1A_0_3 (3ULL<<30)
+
+#define OTHER_MODES_ALPHA_DITHER_SEL_PATTERN     0
+#define OTHER_MODES_ALPHA_DITHER_SEL_INV_PATTERN (1ULL<<36)
+#define OTHER_MODES_ALPHA_DITHER_SEL_NOISE       (2ULL<<36)
+#define OTHER_MODES_ALPHA_DITHER_SEL_NO_DITHER   (3ULL<<36)
+
+#define OTHER_MODES_RGB_DITHER_SEL_MAGIC_SQUARE_MATRIX   0
+#define OTHER_MODES_RGB_DITHER_SEL_STANDARD_BAYER_MATRIX (1ULL<<38)
+#define OTHER_MODES_RGB_DITHER_SEL_NOISE                 (2ULL<<38)
+#define OTHER_MODES_RGB_DITHER_SEL_NO_DITHER             (3ULL<<38)
+
+#define OTHER_MODES_KEY_EN         (1ULL<<40)
+#define OTHER_MODES_CONVERT_ONE    (1ULL<<41)
+#define OTHER_MODES_BI_LERP_1      (1ULL<<42)
+#define OTHER_MODES_BI_LERP_0      (1ULL<<43)
+#define OTHER_MODES_MID_TEXEL      (1ULL<<44)
+#define OTHER_MODES_SAMPLE_TYPE    (1ULL<<45)
+#define OTHER_MODES_TLUT_TYPE      (1ULL<<46)
+#define OTHER_MODES_EN_TLUT        (1ULL<<47)
+#define OTHER_MODES_TEX_LOD_EN     (1ULL<<48)
+#define OTHER_MODES_SHARPEN_TEX_EN (1ULL<<49)
+#define OTHER_MODES_DETAIL_TEX_EN  (1ULL<<50)
+#define OTHER_MODES_PERSP_TEX_EN   (1ULL<<51)
+
+#define OTHER_MODES_CYCLE_TYPE_1_CYCLE 0
+#define OTHER_MODES_CYCLE_TYPE_2_CYCLE (1ULL<<52)
+#define OTHER_MODES_CYCLE_TYPE_COPY    (2ULL<<52)
+#define OTHER_MODES_CYCLE_TYPE_FILL    (3ULL<<52)
+
+#define OTHER_MODES_ATOMIC_PRIM (1ULL<<55)
 
 #define RDP_SET_OTHER_MODES(flags) \
 	RDP_W( \
@@ -277,9 +365,12 @@ union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, 
 // --------
 
 void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3);
+void RDP_SyncPipe(union RSPCommand* cmdListDest);
 void RDP_SyncFull(union RSPCommand* cmdListDest);
 void RDP_SetScissor(union RSPCommand* cmdListDest, float x, float y, float width, float height);
 void RDP_SetOtherModes(union RSPCommand* cmdListDest, uint64_t flags);
 void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float width, float height);
-void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b);
+void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+void RDP_SetPrimColor(union RSPCommand* cmdListDest, uint8_t minLevel, uint8_t primLODFrac, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+void RDP_SetCombineMode(union RSPCommand* cmdListDest, uint8_t rgb_a1, uint8_t rgb_b1, uint8_t rgb_c1, uint8_t rgb_d1, uint8_t a_a1, uint8_t a_b1, uint8_t a_c1, uint8_t a_d1, uint8_t rgb_a2, uint8_t rgb_b2, uint8_t rgb_c2, uint8_t rgb_d2, uint8_t a_a2, uint8_t a_b2, uint8_t a_c2, uint8_t a_d2);
 void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr);

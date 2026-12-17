@@ -431,7 +431,7 @@ void Triangle(struct CommandAllocator* allocator, const Vec4f* cs, uint8_t r, ui
 	// emit triangle fan
 	int triCount = count - 2;
 	union RSPCommand* cmd = CommandAllocator_Allocate(allocator, 1 + 4 * triCount);
-	RDP_SetFillColor(&cmd[0], r, g, b);
+	RDP_SetPrimColor(&cmd[0], 0, 0, r, g, b, 255);
 
 	for (int i = 0; i < triCount; i++) {
 		RDP_FillTriangle(&cmd[1 + 4 * i], screen[0], screen[i + 1], screen[i + 2]);
@@ -449,14 +449,6 @@ void main(void)
 	Swapchain_Init();
 
 	*(volatile uint32_t*)KSEG1ADDR(ISSOU) = sizeof(union JoyState);
-
-	int32_t rx = SCREEN_W/2 - 16;
-	int32_t ry = SCREEN_H/2 - 16;
-	const uint32_t rw = 32 - 1;
-	const uint32_t rh = 32 - 1;
-
-	float rire = ronre(1.0, 1.57079637f, 100.0f);
-	//*(volatile float *)(KSEG1ADDR(ISSOU)+16) = rire;
 
 	LinalgTest();
 
@@ -543,39 +535,25 @@ void main(void)
 			Mat4x4f_Multiply(rotY, rotX, model);
 		}
 
-		if (buttonsHeld.d_up) {
-			ry--;
-		}
-		if (buttonsHeld.d_down) {
-			ry++;
-		}
-		if (buttonsHeld.d_right) {
-			rx++;
-		}
-		if (buttonsHeld.d_left) {
-			rx--;
-		}
-
-		if (rx < 0) {
-			rx = 0;
-		}
-		if (rx > (int32_t)(SCREEN_W - rw)) {
-			rx = SCREEN_W - rw;
-		}
-		if (ry < 0) {
-			ry = 0;
-		}
-		if (ry > (int32_t)(SCREEN_H - rh)) {
-			ry = SCREEN_H - rh;
-		}
-
 		{
-			// if (buttonsHeld.c_left) {
-			// 	camera.yaw += 0.1;
-			// }
-			// if (buttonsHeld.c_right) {
-			// 	camera.yaw -= 0.1;
-			// }
+			if (buttonsHeld.c_up) {
+				camera.pitch += 0.01f;
+			}
+			if (buttonsHeld.c_down) {
+				camera.pitch -= 0.01f;
+			}
+			if (buttonsHeld.c_left) {
+				camera.yaw += 0.01f;
+			}
+			if (buttonsHeld.c_right) {
+				camera.yaw -= 0.01f;
+			}
+
+			if (camera.pitch > (LINALG_PIDIV2-1e-6f)) {
+				camera.pitch = (LINALG_PIDIV2-1e-6f);
+			} else if (camera.pitch < (-LINALG_PIDIV2+1e-6f)) {
+				camera.pitch = (-LINALG_PIDIV2+1e-6f);
+			}
 
 			float sy, cy;
 			Scalar_SinCos(camera.yaw, &sy, &cy);
@@ -584,19 +562,19 @@ void main(void)
 			float rightX = -cy;
 			float rightZ = sy;
 
-			if (buttonsHeld.c_up) {
+			if (buttonsHeld.d_up) {
 				camera.position[0] += forwardX * 0.1f;
 				camera.position[2] += forwardZ * 0.1f;
 			}
-			if (buttonsHeld.c_down) {
+			if (buttonsHeld.d_down) {
 				camera.position[0] -= forwardX * 0.1f;
 				camera.position[2] -= forwardZ * 0.1f;
 			}
-			if (buttonsHeld.c_left) {
+			if (buttonsHeld.d_right) {
 				camera.position[0] -= rightX * 0.1f;
 				camera.position[2] -= rightZ * 0.1f;
 			}
-			if (buttonsHeld.c_right) {
+			if (buttonsHeld.d_left) {
 				camera.position[0] += rightX * 0.1f;
 				camera.position[2] += rightZ * 0.1f;
 			}
@@ -615,23 +593,27 @@ void main(void)
 			struct CommandAllocator* allocator = &g_CommandAllocators[backBufferIdx];
 
 			CommandAllocator_Reset(allocator);
-			union RSPCommand* nextCmd = CommandAllocator_Allocate(allocator, 5);
+			union RSPCommand* nextCmd = CommandAllocator_Allocate(allocator, 8);
 
 			RDP_SetScissor(&nextCmd[0], 0, 0, SCREEN_W, SCREEN_H);
-			RDP_SetOtherModes(&nextCmd[1], SET_OTHER_MODE_CYCLE_FILL);
+			RDP_SetOtherModes(&nextCmd[1], OTHER_MODES_CYCLE_TYPE_FILL);
 			RDP_SetColorImage(&nextCmd[2], 0, 2, 320, PHYSADDR(colorImage));
-			RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff);
-			RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W, SCREEN_H);
+			RDP_SetFillColor(&nextCmd[3], 0xff, 0x00, 0xff, 0);
+			RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W - 1, SCREEN_H - 1);
+			RDP_SyncPipe(&nextCmd[5]);
+			RDP_SetOtherModes(&nextCmd[6], OTHER_MODES_CYCLE_TYPE_1_CYCLE | OTHER_MODES_RGB_DITHER_SEL_NO_DITHER | OTHER_MODES_ALPHA_DITHER_SEL_NO_DITHER);
+			RDP_SetCombineMode(&nextCmd[7], 0xF, 0xF, 0x1F, 0x3,
+			                                0x7, 0x7,  0x7, 0x3,
+			                                0xF, 0xF, 0x1F, 0x3,
+			                                0x7, 0x7,  0x7, 0x3);
 
 			for (int i = 0; i < 12; i++) {
 				int c = (i>>1);
 				Triangle(allocator, &cubeCS[i*3], cubeColors[c][0], cubeColors[c][1], cubeColors[c][2]);
 			}
 
-			nextCmd = CommandAllocator_Allocate(allocator, 3);
-			RDP_SetFillColor(&nextCmd[0], 0x4a, 0x73, 0xd5);
-			RDP_FillRectangle(&nextCmd[1], rx, ry, rw, rh);
-			RDP_SyncFull(&nextCmd[2]);
+			nextCmd = CommandAllocator_Allocate(allocator, 1);
+			RDP_SyncFull(&nextCmd[0]);
 
 			Swapchain_Present();
 			*DPC_START = PHYSADDR(allocator->arena);
