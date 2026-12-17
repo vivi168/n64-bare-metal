@@ -10,7 +10,7 @@ enum FrameBufferStates
     FB_DISPLAYED,
 };
 
-static _Alignas(16) uint16_t g_FrameBufferPixels[FB_COUNT][SCREEN_W*SCREEN_H];
+static _Alignas(64) uint16_t g_FrameBufferPixels[FB_COUNT][SCREEN_W*SCREEN_H];
 
 struct FrameBuffer
 {
@@ -37,7 +37,7 @@ static void InitVI(void)
 		VI_CTL_TYPE_16BPP;
 
 	*VI_STATUS = status;
-	*VI_ORIGIN = KSEG1ADDR(g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels);
+	*VI_ORIGIN = PHYSADDR(g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels);
 	*VI_WIDTH = SCREEN_W;
 	*VI_V_INTR = 2;
 	*VI_V_CURRENT_LINE = 0;
@@ -74,7 +74,7 @@ static void VICallback(void)
 		g_Swapchain.frontBufferIdx ^= 1;
 		g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].state = FB_DISPLAYED;
 
-		*VI_ORIGIN = KSEG1ADDR(g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels);
+		*VI_ORIGIN = PHYSADDR(g_Swapchain.frameBuffers[g_Swapchain.frontBufferIdx].pixels);
 	}
 }
 
@@ -102,6 +102,7 @@ void* Swapchain_NextImage(uint32_t* bufferIdx)
 	return (void*)g_Swapchain.frameBuffers[g_Swapchain.nextBufferIdx].pixels;
 }
 
+// Doesn't present by itself. schedule a buffer to be presented once the RDP work on it is done.
 void Swapchain_Present(void)
 {
 	// wait until swap buffer has actually occured so it's safe to render to target
