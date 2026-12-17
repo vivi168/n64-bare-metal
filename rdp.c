@@ -54,6 +54,8 @@ static inline uint32_t f_to_s15_16(float x)
 
 void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec2f v2, struct Vec2f v3)
 {
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
 	// 1. sort vertices by Y
 	if (v2.y < v1.y) {
 		struct Vec2f tmp = v1;
@@ -88,6 +90,15 @@ void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec
 
 	float cross = mx * hy - hx * my;
 	if (absf(cross) <= FLT_MIN) {
+		// TODO: still emit the triangle?
+		p[0].w0 = 0;
+		p[0].w1 = 0;
+		p[1].w0 = 0;
+		p[1].w1 = 0;
+		p[2].w0 = 0;
+		p[2].w1 = 0;
+		p[3].w0 = 0;
+		p[3].w1 = 0;
 		return; // degenerate
 	}
 	uint32_t lmajor = cross > 0;
@@ -107,8 +118,6 @@ void RDP_FillTriangle(union RSPCommand* cmdListDest, struct Vec2f v1, struct Vec
 	union RSPCommand cmd[] = {
 		RDP_FILL_TRIANGLE(0, lmajor, 0, 0, F_TO_Qx_2(v3.y), F_TO_Qx_2(v2.y), F_TO_Qx_2(v1.y), F_TO_Qx_16(xl), F_TO_Qx_16(dxLdy), F_TO_Qx_16(xh), F_TO_Qx_16(dxHdy), F_TO_Qx_16(xm), F_TO_Qx_16(dxMdy))
 	};
-
-	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
 	p[0].w0 = cmd[0].w0;
 	p[0].w1 = cmd[0].w1;
