@@ -196,18 +196,6 @@ void poll_joypad(void)
 	}
 }
 
-void wait_scanline(uint32_t v)
-{
-	while (*VI_V_CURRENT_LINE != v) {}
-}
-
-static void wait_vblank(void)
-{
-	while (!(*MI_INTR & MI_INTR_VI)) {}
-
-	*VI_V_CURRENT_LINE = 0; // acknowledge by writing to it
-}
-
 void dma_cpu_rsp(void* start, void* end, uint32_t dst)
 {
 	uint32_t len = (end - start - 1);
@@ -230,54 +218,6 @@ void rsp_set_pc(uint32_t start)
 void rsp_start(void)
 {
 	*SP_STATUS = CLR_HLT | CLR_BRK | CLR_INT | CLR_STP | CLR_IOB;
-}
-
-// FPU test
-float ronre(float i, float j, float k) {
-	*(volatile float*)(KSEG1ADDR(ISSOU)+4) = sinf(k);
-	*(volatile float*)(KSEG1ADDR(ISSOU)+8) = cosf(k);
-	*(volatile float*)(KSEG1ADDR(ISSOU)+12) = sinf(i);
-	*(volatile float*)(KSEG1ADDR(ISSOU)+16) = cosf(j);
-
-	return i * j;
-}
-
-void LinalgTest()
-{
-	static _Alignas(16) Mat4x4f projection;
-	Mat4x4f_PerspectiveFovRH(45.f * (LINALG_PI / 180.f), 1920.f/1080.f, 0.1f, 1000.f, projection);
-
-	static _Alignas(16) Mat4x4f tp;
-	Mat4x4f_Transpose(projection, tp);
-
-	{
-		const Vec4f worldUp = { 0.f, 1.f, 0.f, 0.f };
-
-		float m_Yaw = -4.931874;
-		float m_Pitch = -0.154;
-
-		const float r = cosf(m_Pitch);
-		Vec4f front = { sinf(m_Yaw) * r, sinf(m_Pitch), cosf(m_Yaw) * r, 0.f };
-		Vec4f_Normalize3(front, front);
-		Vec4f position =  { -76.466148f, 23.227554f, 10.f, -24.173761f };
-
-		static _Alignas(16) Mat4x4f lookToRH;
-		Mat4x4f_LookToRH(position, front, worldUp, lookToRH);
-	}
-
-	{
-		float scale = 5.f;
-		Vec4f transVector = { 13.f, 37.f, -150.f, 0.f };
-		static _Alignas(16) Vec4f q;
-		Quat_RotationRollPitchYaw(0.1337f, LINALG_PIDIV2, -19.92f, q);
-		Vec4f zero = { 15.f, 10.f, 0.f, 0.f };
-
-		static _Alignas(16) Mat4x4f res;
-		Mat4x4f_AffineTransformation(scale, zero, q, transVector, res);
-
-		static _Alignas(16) struct Mat4x4s issoufle;
-		Mat4x4f2s(res, &issoufle);
-	}
 }
 
 // TODO: this belongs on the RSP
@@ -449,8 +389,6 @@ void main(void)
 	Swapchain_Init();
 
 	*(volatile uint32_t*)KSEG1ADDR(ISSOU) = sizeof(union JoyState);
-
-	LinalgTest();
 
 	{
 		enable_interrupts();
