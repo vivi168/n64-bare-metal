@@ -10,7 +10,7 @@ enum FrameBufferStates
     FB_DISPLAYED,
 };
 
-static _Alignas(64) uint16_t g_FrameBufferPixels[FB_COUNT][SCREEN_W*SCREEN_H];
+static alignas(64) uint16_t g_FrameBufferPixels[FB_COUNT][SCREEN_W*SCREEN_H];
 
 struct FrameBuffer
 {

@@ -58,7 +58,7 @@ void invalidate_i_cache(void *addr, uint32_t nbytes)
 	}
 }
 
-static _Alignas(16) uint32_t PIF_Init[] = {
+static alignas(16) uint32_t PIF_Init[] = {
 	0xFF010401, 0, // controller 1
 	0, 0,          // controller 2
 	0, 0,          // controller 3
@@ -69,13 +69,13 @@ static _Alignas(16) uint32_t PIF_Init[] = {
 	0, 1,          // end with 1 = status register
 };
 
-static _Alignas(16) uint32_t PIF_JoyState[16];
+static alignas(16) uint32_t PIF_JoyState[16];
 
-static _Alignas(16) uint32_t ISSOU[8];
+static alignas(16) uint32_t ISSOU[8];
 
 #define CB_COUNT 2
 #define CB_MAX_CMD_COUNT 8192
-static _Alignas(16) union RSPCommand g_CommandBuffers[CB_COUNT][CB_MAX_CMD_COUNT];
+static alignas(16) union RSPCommand g_CommandBuffers[CB_COUNT][CB_MAX_CMD_COUNT];
 static struct CommandAllocator g_CommandAllocators[CB_COUNT];
 
 union JoyState
