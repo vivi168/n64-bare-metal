@@ -1,8 +1,74 @@
 .rsp
 .create "build/rsp_test_code.bin", 0
 
+MAX_CMD_COUNT equ 24
+CMD_BUFFER_SIZE equ (MAX_CMD_COUNT * 8)
+MAX_VERTEX_COUNT equ 64
+VERTEX_BUFFER_SIZE equ (MAX_VERTEX_COUNT * 4 * 4)
+MATRIX_SIZE equ (4*4 * 2 * 2)
+
+.macro WhileDMAFull
+mfc0 t9, sp_dma_full
+@@loop:
+bnez t9, @@loop
+	mfc0 t9, sp_dma_full // delay slot
+.endmacro
+
+.macro WhileDMABusy
+mfc0 t9, sp_dma_busy
+@@loop:
+bnez t9, @@loop
+	mfc0 t9, sp_dma_busy // delay slot
+.endmacro
+
 .org 0
 
+// we assume DMA is idle when we start RSP execution
+// transfer the command buffer
+li t1, cmdBuffer
+mtc0 t1, sp_mem_addr
+lw t0, cmdBufferAddr(r0)
+mtc0 t0, sp_dram_addr
+li t0, CMD_BUFFER_SIZE - 1
+mtc0 t0, sp_rd_len
+
+WhileDMABusy
+
+// reset next cmd
+sw t1, nextCmd(r0)
+
+ori t0, r0, MAX_CMD_COUNT
+sb t0, cmdCounter(r0)
+
+process_command_loop:
+
+// lw t1, nextCmd(r0) // load an address into t1
+lb t2, 0(t1) // load value at address t1+0, sign extend (RSP commands are 0x80->0xff)
+blez t2, handle_rsp_command
+nop
+// TODO RDP passthrough
+j issou
+nop
+
+handle_rsp_command:
+addiu t2, t2, 0x80
+sll t2, t2, 2
+
+lw t3, RSPCommandHandlers(t2)
+jalr t3
+nop
+
+issou:
+// TODO: in case we didn't fetch 24 commands must also decode cmd code and check if valid or not
+// must also clear the cmd buffer each time? else leftover garbage is left...
+// addiu t0, t0, -1
+// bnez t0, process_command_loop
+
+
+
+
+
+// ==== TEST IS FROM HERE ====
 // load vector
 ldv v8[0], vector1_i(r0) // hi
 	ldv v8[8], vector2_i(r0) // hi
@@ -13,23 +79,23 @@ ldv v9[0], vector1_f(r0) // lo
 // (since a register is 16 bytes wide a nice trick is to load the matrix side by side so we can transform two vectors at once)
 // eg, a matrix row is duplicated in both lane 0..3 and lane 4..7
 // FIXME: pre-duplicate the matrix in memory so we can use lqv
-ldv v0[0], matrix_1i(r0)
-	ldv v0[8], matrix_1i(r0) // [8] is byte offset here, so 4th lane (a lane is 2 bytes)
-ldv v1[0], matrix_1i+8(r0)
-	ldv v1[8], matrix_1i+8(r0)
-ldv v2[0], matrix_1i+16(r0)
-	ldv v2[8], matrix_1i+16(r0)
-ldv v3[0], matrix_1i+24(r0)
-	ldv v3[8], matrix_1i+24(r0)
+ldv v0[0], g_MVPMatrix_i(r0)
+	ldv v0[8], g_MVPMatrix_i(r0) // [8] is byte offset here, so 4th lane (a lane is 2 bytes)
+ldv v1[0], g_MVPMatrix_i+8(r0)
+	ldv v1[8], g_MVPMatrix_i+8(r0)
+ldv v2[0], g_MVPMatrix_i+16(r0)
+	ldv v2[8], g_MVPMatrix_i+16(r0)
+ldv v3[0], g_MVPMatrix_i+24(r0)
+	ldv v3[8], g_MVPMatrix_i+24(r0)
 
-ldv v4[0], matrix_1f(r0)
-	ldv v4[8], matrix_1f(r0)
-ldv v5[0], matrix_1f+8(r0)
-	ldv v5[8], matrix_1f+8(r0)
-ldv v6[0], matrix_1f+16(r0)
-	ldv v6[8], matrix_1f+16(r0)
-ldv v7[0], matrix_1f+24(r0)
-	ldv v7[8], matrix_1f+24(r0)
+ldv v4[0], g_MVPMatrix_f(r0)
+	ldv v4[8], g_MVPMatrix_f(r0)
+ldv v5[0], g_MVPMatrix_f+8(r0)
+	ldv v5[8], g_MVPMatrix_f+8(r0)
+ldv v6[0], g_MVPMatrix_f+16(r0)
+	ldv v6[8], g_MVPMatrix_f+16(r0)
+ldv v7[0], g_MVPMatrix_f+24(r0)
+	ldv v7[8], g_MVPMatrix_f+24(r0)
 
 // M[0] * v.x
 vmudl v12, v4, v9[0h] // a_lo, b_lo ([0h] = broadcast mode 00004444, so v1.x,v1.x,v1.x,v1.x, v2.x,v2.x,v2.x,v2.x. [0] would broadcast v1.x through all lanes)
@@ -75,37 +141,81 @@ vmadh v16, v2, v8[2h] // a_hi, b_hi
 // + M[3] * v.w
 vmadn v16, v7, v8[3h] // a_lo, b_hi
 vmadh v16, v3, v8[3h] // a_hi, b_hi
+// ==== TEST IS TO HERE ====
 
 break
+nop
+
+RSP_NOOPHandler:
+jr ra
+nop
+
+RSP_SetMatrixHandler:
+
+addiu a1, t1, 4 // get lower 32 bits of cmd = matrix address (nextCmd still in t1)
+lw a2, 0(a1)
+
+WhileDMAFull
+
+// TODO: encode in matrix cmd where to store the matrix (m, vp, mvp)
+// and also if we want to mul it with another matrix.
+// TODO: macro from DMA Transfer?
+li a1, g_MVPMatrix_i
+mtc0 a1, sp_mem_addr
+mtc0 a2, sp_dram_addr
+li a1, MATRIX_SIZE - 1
+mtc0 a1, sp_rd_len
+
+WhileDMABusy
+
+jr ra
+nop
+
+RSP_SetVertexBufferHandler:
+jr ra
 nop
 
 .close
 
 
+// ***
+// DMEM STARTS HERE
+// ***
+
 .create "build/rsp_test_data.bin", 0
 .org 0
+
+cmdBufferAddr: // cmdBuffer source address in DRAM
+.skip 4
+cmdBufferSize:
+.skip 4
+pad:
+.skip 8
+
+nextCmd: // pointer to next command
+.dw 0
+cmdCounter: // decrementing counter, MAX_CMD_COUNT -> 0
+.db 0
+
+.align 16
+cmdBuffer: // holds 24 commands
+.skip CMD_BUFFER_SIZE
+
+.align 16
+g_MVPMatrix_i:
+.skip 32
+g_MVPMatrix_f:
+.skip 32
+
+.align 4
+RSPCommandHandlers:
+.dw RSP_NOOPHandler
+.dw RSP_SetMatrixHandler
+.dw RSP_SetVertexBufferHandler
+
+
 .align 16
 // matrix are transposed (column major) so matvec is easily vectorized
-matrix_1i:
-.dh 0x11, 0x12, 0x13, 0x14
-.dh 0x15, 0x16, 0x17, 0x18
-.dh 0x19, 0x20, 0x21, 0x22
-.dh 0x23, 0x24, 0x25, 0x26
-matrix_1f:
-.dh 0x201, 0x202, 0x203, 0x204
-.dh 0x205, 0x206, 0x207, 0x208
-.dh 0x209, 0x210, 0x211, 0x212
-.dh 0x213, 0x214, 0x215, 0x216
-matrix_2i:
-.dh 0x31, 0x32, 0x33, 0x34
-.dh 0x35, 0x36, 0x37, 0x38
-.dh 0x39, 0x40, 0x41, 0x42
-.dh 0x43, 0x44, 0x45, 0x46
-matrix_2f:
-.dh 0x401, 0x402, 0x403, 0x404
-.dh 0x405, 0x406, 0x407, 0x408
-.dh 0x409, 0x410, 0x411, 0x412
-.dh 0x413, 0x414, 0x415, 0x416
 
 vector1_i:
 .dh 0x51, 0x52, 0x53, 0x54

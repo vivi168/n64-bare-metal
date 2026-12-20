@@ -8,22 +8,43 @@ void CommandAllocator_Init(struct CommandAllocator* allocator, union RSPCommand*
 {
 	allocator->arena = arena;
 	allocator->next = arena;
+	allocator->tailNext = (uint8_t*)(arena + capacity);
 	allocator->capacity = capacity;
 }
 
 void CommandAllocator_Reset(struct CommandAllocator* allocator)
 {
 	allocator->next = allocator->arena;
+	allocator->tailNext = (uint8_t*)(allocator->arena + allocator->capacity);
 }
 
 union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, uint32_t nc)
 {
-	// TODO: in debug assert somehow we are not over capacity
+	// TODO: in debug assert somehow we are not over capacity / not crossing head/tail boundary
 
 	union RSPCommand* next = allocator->next;
 	allocator->next += nc;
 
 	return next;
+}
+
+void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb, uint32_t align)
+{
+	// TODO: in debug assert somehow we are not over capacity / not crossing head/tail boundary
+
+	uint8_t* next = (uint8_t*)((uintptr_t)(allocator->tailNext - nb) & ~(uintptr_t)(align - 1));
+	allocator->tailNext = next;
+
+	return (void*)next;
+}
+
+// --------
+
+void RSP_SetMatrix(union RSPCommand* cmdListDest, uint32_t dramAddr)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RSP_SET_MATRIX(dramAddr);
 }
 
 // --------

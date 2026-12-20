@@ -12,6 +12,7 @@ struct Vec2f {
 struct CommandAllocator {
 	union RSPCommand* arena;
 	union RSPCommand* next;
+	uint8_t* tailNext;
 	uint32_t capacity;
 	// ensure last command is a syncfull? what if we go over capacity and did not emit sync full? => osef+gitgud
 };
@@ -26,9 +27,21 @@ union RSPCommand {
 	};
 };
 
+struct RSPTask {
+	union RSPCommand* cmdBufferAddr;
+	uint32_t cmbBufferSize;
+
+	uint32_t pad[2];
+};
+
+#define RSP_SET_MATRIX(dramAddr) RDP_W(RDP_V(0x81, 8, 24), (dramAddr))
+
+void RSP_SetMatrix(union RSPCommand* cmdListDest, uint32_t dramAddr);
+
 void CommandAllocator_Init(struct CommandAllocator* allocator, union RSPCommand* arena, uint32_t capacity);
 void CommandAllocator_Reset(struct CommandAllocator* allocator);
 union RSPCommand* CommandAllocator_Allocate(struct CommandAllocator* allocator, uint32_t nc);
+void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb, uint32_t align);
 
 
 // --------

@@ -17,10 +17,11 @@
 #define D_CACHE_SIZE     8192
 #define D_CACHE_LINESIZE 16
 
-#define INDEX_INVALIDATE         0
-#define HIT_INVALIDATE           4
-#define HIT_WRITEBACK_INVALIDATE 5
-#define HIT_WRITEBACK            6
+#define INDEX_INVALIDATE           0
+#define INDEX_WRITEBACK_INVALIDATE 0
+#define HIT_INVALIDATE             4
+#define HIT_WRITEBACK_INVALIDATE   5
+#define HIT_WRITEBACK              6
 
 #define D_HIT_INVALIDATE (D_CACHE | (HIT_INVALIDATE << 2)) // invalidate cache lines (so force CPU need to fetch from DRAM)
 #define D_HIT_WRITEBACK (D_CACHE | (HIT_WRITEBACK << 2)) // write dirty cache lines to DRAM
@@ -32,9 +33,33 @@
 
 #define CACHE_OP(op, addr) asm volatile("cache %0, 0(%1)" :: "i"(op), "r"(addr) : "memory")
 
-// TODO: void invalidate_d_cache();
+// does invalidate + writeback
+void InvalidateDCache(void *addr, uint32_t nbytes)
+{
+	if (nbytes == 0) {
+		return;
+	}
 
-void invalidate_i_cache(void *addr, uint32_t nbytes)
+	// trash everything if nbytes is big
+	if (nbytes >= D_CACHE_SIZE) {
+		for (uint32_t a = KSEG0_BASE; a < KSEG0_BASE + D_CACHE_SIZE; a += D_CACHE_LINESIZE) {
+			CACHE_OP(D_INDEX_WRITEBACK_INVALIDATE, a);
+		}
+
+		return;
+	}
+
+	uint32_t vaddr = KSEG0ADDR(addr);
+	uint32_t start = vaddr & ~(D_CACHE_LINESIZE - 1); // align down to cache line size
+	uint32_t end = (vaddr + nbytes + D_CACHE_LINESIZE - 1) & ~(D_CACHE_LINESIZE - 1); // align up to cache line size
+
+	// invalidate + writeback always, may not be optimal...
+	for (uint32_t a = start; a < end; a += D_CACHE_LINESIZE) {
+		CACHE_OP(D_HIT_WRITEBACK_INVALIDATE, a);
+	}
+}
+
+void InvalidateICache(void *addr, uint32_t nbytes)
 {
 	if (nbytes == 0) {
 		return;
@@ -77,6 +102,9 @@ static alignas(16) uint32_t ISSOU[8];
 #define CB_MAX_CMD_COUNT 8192
 static alignas(16) union RSPCommand g_CommandBuffers[CB_COUNT][CB_MAX_CMD_COUNT];
 static struct CommandAllocator g_CommandAllocators[CB_COUNT];
+
+static alignas(16) union RSPCommand g_RspTestCb[512];
+static struct CommandAllocator g_RspTestAlloc;
 
 union JoyState
 {
@@ -143,7 +171,7 @@ static void install_interrupts(void)
 
 	memcpy(start, __ivt_start, ivt_size);
 
-	invalidate_i_cache(start, ivt_size);
+	InvalidateICache(start, ivt_size);
 }
 
 static void si_wait(void)
@@ -196,26 +224,47 @@ void poll_joypad(void)
 	}
 }
 
-void dma_cpu_rsp(void* start, void* end, uint32_t dst)
+// DRAM->MEM
+void RSP_DMARead(void* start, void* end, uint32_t dst)
 {
-	uint32_t len = (end - start - 1);
-	 // all these: lowest 3 bits always 0
+	uint32_t len = ((uintptr_t)end - (uintptr_t)start - 1);
+	// all these: lowest 3 bits always 0
 	*SP_DMA_SPADDR = dst & 0x1ff8;
 	*SP_DMA_RAMADDR = PHYSADDR(start) & ~7;
 	*SP_DMA_RDLEN = len & 0x1ff8;
 }
 
-void rsp_dma_wait(void)
+// MEM->DRAM
+void DMASPWrite(void* start, void* end, uint32_t src)
+{
+    uint32_t len = ((uintptr_t)end - (uintptr_t)start - 1);
+    // all these: lowest 3 bits always 0
+    *SP_DMA_SPADDR = src & 0x1ff8;
+    *SP_DMA_RAMADDR = PHYSADDR(start) & ~7;
+    *SP_DMA_WRLEN = len & 0x1ff8;
+}
+
+void RSP_DMAFull(void)
+{
+	while (*SP_DMA_FULL) {}
+}
+
+void RSP_DMABusy(void)
+{
+	while (*SP_DMA_BUSY) {}
+}
+
+void RSP_DMAIdle(void)
 {
 	while (*SP_STATUS & (RSP_BSY | RSP_FUL)) {}
 }
 
-void rsp_set_pc(uint32_t start)
+void RSP_SetPC(uint32_t start)
 {
 	*SP_PC = start & 0xffc; // lowest 2 bits always 0
 }
 
-void rsp_start(void)
+void RSP_Start(void)
 {
 	*SP_STATUS = CLR_HLT | CLR_BRK | CLR_INT | CLR_STP | CLR_IOB;
 }
@@ -352,18 +401,19 @@ void Triangle(struct CommandAllocator* allocator, const Vec4f* cs, uint8_t r, ui
 		dst = tmp;
 	}
 
-	// ndc -> screen space projection
 	struct Vec2f screen[MAX_CLIP_VERTS];
 	for (int i = 0; i < count; i++) {
 		if (src[i][3] <= 1e-6f) {
 			return;
 		}
 
+		// clip -> ndc
 		float invW = 1.0f / src[i][3];
 		float ndcX = src[i][0] * invW;
 		float ndcY = src[i][1] * invW;
 		// float ndcZ = src[i][2] * invW; // [0, 1]
 
+		// ndc -> screen space
 		screen[i].x = (ndcX *  0.5f + 0.5f) * SCREEN_W;
 		screen[i].y = (ndcY * -0.5f + 0.5f) * SCREEN_H; // flip y
 	}
@@ -394,21 +444,6 @@ void main(void)
 		enable_interrupts();
 		*MI_MASK = (1<<11) | (1<<7) | (1<<3) | (1<<1); // enable DP full sync, VI, SP, SI interrupts
 							       // FIXME: use some defines...
-	}
-
-	// RSP test
-	{
-		extern uint8_t rsp_test_code_start[], rsp_test_code_end[];
-		extern uint8_t rsp_test_data_start[], rsp_test_data_end[];
-		// later when writing command buffers, we must not forget to writeback cache lines
-		// so the data actually sits in DRAM and not in CPU cache in order for the DMA to pick it
-		dma_cpu_rsp(rsp_test_code_start, rsp_test_code_end, IMEM_BASE);
-		rsp_dma_wait();
-		dma_cpu_rsp(rsp_test_data_start, rsp_test_data_end, DMEM_BASE);
-		rsp_dma_wait();
-
-		rsp_set_pc(0);
-		rsp_start();
 	}
 
 	uint32_t backBufferIdx;
@@ -462,6 +497,42 @@ void main(void)
 
 	CommandAllocator_Init(&g_CommandAllocators[0], g_CommandBuffers[0], CB_MAX_CMD_COUNT);
 	CommandAllocator_Init(&g_CommandAllocators[1], g_CommandBuffers[1], CB_MAX_CMD_COUNT);
+
+	// RSP test
+	{
+		CommandAllocator_Init(&g_RspTestAlloc, g_RspTestCb, 512);
+		struct RSPTask* testTask = CommandAllocator_AllocTail(&g_RspTestAlloc, sizeof(struct RSPTask), 16);
+		struct Mat4x4s* testMat = CommandAllocator_AllocTail(&g_RspTestAlloc, sizeof(struct Mat4x4s), 16);
+
+		Mat4x4f2s(projection, testMat);
+
+		InvalidateDCache(testMat, sizeof(struct Mat4x4s));
+
+		union RSPCommand* nextCmd = CommandAllocator_Allocate(&g_RspTestAlloc, 1);
+		RSP_SetMatrix(&nextCmd[0], PHYSADDR(testMat));
+
+		testTask->cmdBufferAddr = g_RspTestAlloc.arena;
+		testTask->cmbBufferSize =  (g_RspTestAlloc.next - g_RspTestAlloc.arena) * sizeof(union RSPCommand);
+		testTask->pad[0] = 0xdead;
+		testTask->pad[1] = 0xbeef;
+
+		InvalidateDCache(testTask, sizeof(struct RSPTask));
+
+		extern uint8_t rsp_test_code_start[], rsp_test_code_end[];
+		extern uint8_t rsp_test_data_start[], rsp_test_data_end[];
+		RSP_DMARead(rsp_test_code_start, rsp_test_code_end, IMEM_BASE);
+		RSP_DMAIdle();
+		RSP_DMARead(rsp_test_data_start, rsp_test_data_end, DMEM_BASE);
+		RSP_DMAIdle();
+		RSP_DMARead(rsp_test_data_start, rsp_test_data_end, DMEM_BASE);
+		RSP_DMAIdle();
+
+		RSP_DMARead(testTask, testTask+1, DMEM_BASE);
+		RSP_DMAIdle();
+
+		RSP_SetPC(0);
+		RSP_Start();
+	}
 
 	for (;;) {
 		poll_joypad();
