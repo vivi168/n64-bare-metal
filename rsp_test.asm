@@ -59,6 +59,23 @@ vmadh v12, v3, v8[3h] // a_hi, b_hi
 vsar v13, v31, v31[2]
 
 
+// === integer vertex (only vi part)
+ldv v8[0], vector16(r0) // hi
+	ldv v8[8], vector16(r0) // hi
+
+// M[0] * v.x
+vmudn v16, v4, v8[0h] // a_lo, b_hi
+vmadh v16, v0, v8[0h] // a_hi, b_hi
+// + M[1] * v.y
+vmadn v16, v5, v8[1h] // a_lo, b_hi
+vmadh v16, v1, v8[1h] // a_hi, b_hi
+// + M[2] * v.z
+vmadn v16, v6, v8[2h] // a_lo, b_hi
+vmadh v16, v2, v8[2h] // a_hi, b_hi
+// + M[3] * v.w
+vmadn v16, v7, v8[3h] // a_lo, b_hi
+vmadh v16, v3, v8[3h] // a_hi, b_hi
+
 break
 nop
 
@@ -99,5 +116,8 @@ vector2_i:
 .dh 0xfac6, 0x07c8, 0xf833, 0x07ea
 vector2_f:
 .dh 0xa148, 0x47dc, 0xfaa0, 0x0cda
+
+vector16:
+.dh 0xFFF3, 0x0025, 0xFFE4, 0x005C
 
 .close
