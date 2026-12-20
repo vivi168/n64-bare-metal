@@ -53,7 +53,7 @@ void InvalidateDCache(void *addr, uint32_t nbytes)
 	uint32_t start = vaddr & ~(D_CACHE_LINESIZE - 1); // align down to cache line size
 	uint32_t end = (vaddr + nbytes + D_CACHE_LINESIZE - 1) & ~(D_CACHE_LINESIZE - 1); // align up to cache line size
 
-	// invalidate + writeback always, may not be optimal...
+	// FIXME: invalidate + writeback always, may not be optimal...
 	for (uint32_t a = start; a < end; a += D_CACHE_LINESIZE) {
 		CACHE_OP(D_HIT_WRITEBACK_INVALIDATE, a);
 	}
@@ -103,6 +103,7 @@ static alignas(16) uint32_t ISSOU[8];
 static alignas(16) union RSPCommand g_CommandBuffers[CB_COUNT][CB_MAX_CMD_COUNT];
 static struct CommandAllocator g_CommandAllocators[CB_COUNT];
 
+// TODO: tmp code
 static alignas(16) union RSPCommand g_RspTestCb[512];
 static struct CommandAllocator g_RspTestAlloc;
 
