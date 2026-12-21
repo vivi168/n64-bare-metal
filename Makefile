@@ -29,7 +29,7 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/%_code.bin: %.asm | $(BUILD)
-	$(ARMIPS) $<
+	$(ARMIPS) -sym2 $(BUILD)/$*.sym2 $<
 
 $(BUILD)/%_data.bin: $(BUILD)/%_code.bin
 
