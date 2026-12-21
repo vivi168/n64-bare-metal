@@ -36,36 +36,30 @@ MATRIX_SIZE_IN_BYTES equ (4*4 * 2 * 2)
 EntryPoint:
 	// we assume DMA is idle when we start RSP execution
 	// transfer the command buffer
-	la t1, g_CmdBufferSlice
-	// reset next cmd
-	sw t1, g_NextCmdPtr(r0)
-	mtc0 t1, sp_mem_addr
-	lw t0, g_CmdBufferDRAMAddr(r0)
-	sw t0, g_NextCmdDRAMAddr
-	mtc0 t0, sp_dram_addr
-	li t0, CMD_BUF_SLICE_SIZE_IN_BYTES - 1
-	mtc0 t0, sp_rd_len
+	la a0, g_CmdBufferSlice
+	sw a0, g_NextCmdPtr(r0)
+	lw a1, g_CmdBufferDRAMAddr(r0)
+	sw a1, g_NextCmdDRAMAddr(r0)
 
-	WhileDMABusy
-
+	jal DMARead
+		li a2, CMD_BUF_SLICE_SIZE_IN_BYTES - 1
 
 process_command_loop:
+	lw a0, g_NextCmdPtr(r0)
+	lb t0, 0(a0) // load cmd op (upper byte), sign extend (RSP commands are 0x80->0xff)
+	blez t0, handle_rsp_command
 
-	// lw t1, g_NextCmdPtr(r0) // load an address into t1
-	lb t2, 0(t1) // load value at address t1+0, sign extend (RSP commands are 0x80->0xff)
-	blez t2, handle_rsp_command
-	nop
-	// TODO RDP passthrough
+	nop // TODO RDP passthrough
+
 	j process_command_loop_end
 	nop
 
 handle_rsp_command:
-	addiu t2, t2, 0x80
-	sll t2, t2, 1 // each LUT entry is a short so shift
+	addiu t0, t0, 0x80
+	sll t0, t0, 1 // each LUT entry is a short so shift
 
-	lhu t3, RSPCommandHandlers(t2)
-	jalr t3
-	nop
+	jalr t1
+		lhu t1, RSPCommandHandlers(t0)
 
 process_command_loop_end:
 	// TODO: in case we didn't fetch 24 commands must also decode cmd code and check if valid or not
@@ -149,28 +143,35 @@ RSP_NOOPHandler:
 	jr ra
 	nop
 
-RSP_SetMatrixHandler:
-
-	addiu a1, t1, 4 // get lower 32 bits of cmd = matrix address (g_NextCmdPtr still in t1)
-	lw a2, 0(a1)
-
-	WhileDMAFull
+RSP_SetMatrixHandler: // (a0: g_NextCmdPtr)
+	addiu a0, a0, 4 // read lower 32 bits of the cmd word = matrix address in DRAM
+	lw a1, 0(a0)
 
 	// TODO: encode in matrix cmd where to store the matrix (m, vp, mvp)
 	// also add mul flag
-	// TODO: function for DMA transfer
-	la a1, g_MVPMatrix_i
-	mtc0 a1, sp_mem_addr
-	mtc0 a2, sp_dram_addr
-	li a1, MATRIX_SIZE_IN_BYTES - 1
-	mtc0 a1, sp_rd_len
+	la a0, g_MVPMatrix_i
 
-	WhileDMABusy
+	move v0, ra
 
-	jr ra
+	jal DMARead
+		li a2, MATRIX_SIZE_IN_BYTES - 1
+
+	jr v0
 	nop
 
 RSP_SetVertexBufferHandler:
+	jr ra
+	nop
+
+DMARead: // (a0: dest, a1: src, a2: nb)
+	WhileDMAFull
+
+	mtc0 a0, sp_mem_addr
+	mtc0 a1, sp_dram_addr
+	mtc0 a2, sp_rd_len
+
+	WhileDMABusy
+
 	jr ra
 	nop
 
