@@ -163,6 +163,7 @@ RSP_SetVertexBufferHandler:
 	jr ra
 	nop
 
+// DRAM->SP_MEM
 DMARead: // (a0: dest, a1: src, a2: nb)
 	WhileDMAFull
 
@@ -198,7 +199,7 @@ pad:
 	we know the pointer to next command (g_NextCmdPtr)
 	we know CMD_BUF_SLICE_SIZE_IN_BYTES
 	should have an additional command pointer that keeps incrementing (g_NextCmdAddr) (Addr sufix = DRAM, Ptr Sufix = SP_MEM)
-	compare g_NextCmdAddr to g_CmdBufferTotalSizeInBytes: if > we are done.
+	compare g_NextCmdAddr to g_CmdBufferDRAMAddr+g_CmdBufferTotalSizeInBytes: if > we are done.
 	compare g_NextCmdPtr to g_CmdBufferSliceEnd: if > we need to download the next batch
 */
 g_NextCmdPtr: // pointer to next command
