@@ -576,7 +576,7 @@ void main(void)
 				camera.position[0] += forwardX * 0.1f;
 				camera.position[2] += forwardZ * 0.1f;
 			}
-			if (buttonsHeld.d_down) {
+			else if (buttonsHeld.d_down) {
 				camera.position[0] -= forwardX * 0.1f;
 				camera.position[2] -= forwardZ * 0.1f;
 			}
@@ -584,9 +584,15 @@ void main(void)
 				camera.position[0] += rightX * 0.1f;
 				camera.position[2] += rightZ * 0.1f;
 			}
-			if (buttonsHeld.d_left) {
+			else if (buttonsHeld.d_left) {
 				camera.position[0] -= rightX * 0.1f;
 				camera.position[2] -= rightZ * 0.1f;
+			}
+			if (buttonsHeld.a) {
+				camera.position[1] += 0.1f;
+			}
+			else if (buttonsHeld.b) {
+				camera.position[1] -= 0.1f;
 			}
 
 
