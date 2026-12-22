@@ -209,45 +209,48 @@ void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb
 #define OTHER_MODES_ALPHA_CVG_SELECT (1ULL<<13)
 #define OTHER_MODES_FORCE_BLEND      (1ULL<<14)
 
-#define OTHER_MODES_B_M2B_1_0 0
-#define OTHER_MODES_B_M2B_1_1 (1ULL<<16)
-#define OTHER_MODES_B_M2B_1_2 (2ULL<<16)
-#define OTHER_MODES_B_M2B_1_3 (3ULL<<16)
+// Blender = P * A + M * B (run after combiner)
+// In 1-Cycle mode only the second cycle configuration is used, the first cycle configuration is ignored.
 
-#define OTHER_MODES_B_M2B_0_0 0
-#define OTHER_MODES_B_M2B_0_1 (1ULL<<18)
-#define OTHER_MODES_B_M2B_0_2 (2ULL<<18)
-#define OTHER_MODES_B_M2B_0_3 (3ULL<<18)
+#define OTHER_MODES_BLENDER_B2_ONE_MINUS_ALPHA 0
+#define OTHER_MODES_BLENDER_B2_MEMORY_COVERAGE (1ULL<<16)
+#define OTHER_MODES_BLENDER_B2_ONE             (2ULL<<16)
+#define OTHER_MODES_BLENDER_B2_ZERO            (3ULL<<16)
 
-#define OTHER_MODES_B_M2A_1_0 0
-#define OTHER_MODES_B_M2A_1_1 (1ULL<<20)
-#define OTHER_MODES_B_M2A_1_2 (2ULL<<20)
-#define OTHER_MODES_B_M2A_1_3 (3ULL<<20)
+#define OTHER_MODES_BLENDER_B1_ONE_MINUS_ALPHA 0
+#define OTHER_MODES_BLENDER_B1_MEMORY_COVERAGE (1ULL<<18)
+#define OTHER_MODES_BLENDER_B1_ONE             (2ULL<<18)
+#define OTHER_MODES_BLENDER_B1_ZERO            (3ULL<<18)
 
-#define OTHER_MODES_B_M2A_0_0 0
-#define OTHER_MODES_B_M2A_0_1 (1ULL<<22)
-#define OTHER_MODES_B_M2A_0_2 (2ULL<<22)
-#define OTHER_MODES_B_M2A_0_3 (3ULL<<22)
+#define OTHER_MODES_BLENDER_M2_COMBINER_RGB 0
+#define OTHER_MODES_BLENDER_M2_MEMORY_RGB   (1ULL<<20)
+#define OTHER_MODES_BLENDER_M2_BLEND_RGB    (2ULL<<20)
+#define OTHER_MODES_BLENDER_M2_FOG_RGB      (3ULL<<20)
 
-#define OTHER_MODES_B_M1B_1_0 0
-#define OTHER_MODES_B_M1B_1_1 (1ULL<<24)
-#define OTHER_MODES_B_M1B_1_2 (2ULL<<24)
-#define OTHER_MODES_B_M1B_1_3 (3ULL<<24)
+#define OTHER_MODES_BLENDER_M1_COMBINER_RGB 0
+#define OTHER_MODES_BLENDER_M1_MEMORY_RGB   (1ULL<<22)
+#define OTHER_MODES_BLENDER_M1_BLEND_RGB    (2ULL<<22)
+#define OTHER_MODES_BLENDER_M1_FOG_RGB      (3ULL<<22)
 
-#define OTHER_MODES_B_M1B_0_0 0
-#define OTHER_MODES_B_M1B_0_1 (1ULL<<26)
-#define OTHER_MODES_B_M1B_0_2 (2ULL<<26)
-#define OTHER_MODES_B_M1B_0_3 (3ULL<<26)
+#define OTHER_MODES_BLENDER_A2_COMBINER_ALPHA 0
+#define OTHER_MODES_BLENDER_A2_FOG_ALPHA      (1ULL<<24)
+#define OTHER_MODES_BLENDER_A2_SHADE_ALPHA    (2ULL<<24)
+#define OTHER_MODES_BLENDER_A2_ZERO           (3ULL<<24)
 
-#define OTHER_MODES_B_M1A_1_0 0
-#define OTHER_MODES_B_M1A_1_1 (1ULL<<28)
-#define OTHER_MODES_B_M1A_1_2 (2ULL<<28)
-#define OTHER_MODES_B_M1A_1_3 (3ULL<<28)
+#define OTHER_MODES_BLENDER_A1_COMBINER_ALPHA 0
+#define OTHER_MODES_BLENDER_A1_FOG_ALPHA      (1ULL<<26)
+#define OTHER_MODES_BLENDER_A1_SHADE_ALPHA    (2ULL<<26)
+#define OTHER_MODES_BLENDER_A1_ZERO           (3ULL<<26)
 
-#define OTHER_MODES_B_M1A_0_0 0
-#define OTHER_MODES_B_M1A_0_1 (1ULL<<30)
-#define OTHER_MODES_B_M1A_0_2 (2ULL<<30)
-#define OTHER_MODES_B_M1A_0_3 (3ULL<<30)
+#define OTHER_MODES_BLENDER_P2_COMBINER_RGB 0
+#define OTHER_MODES_BLENDER_P2_MEMORY_RGB   (1ULL<<28)
+#define OTHER_MODES_BLENDER_P2_BLEND_RGB    (2ULL<<28)
+#define OTHER_MODES_BLENDER_P2_FOG_RGB      (3ULL<<28)
+
+#define OTHER_MODES_BLENDER_P1_COMBINER_RGB 0
+#define OTHER_MODES_BLENDER_P1_MEMORY_RGB   (1ULL<<30)
+#define OTHER_MODES_BLENDER_P1_BLEND_RGB    (2ULL<<30)
+#define OTHER_MODES_BLENDER_P1_FOG_RGB      (3ULL<<30)
 
 #define OTHER_MODES_ALPHA_DITHER_SEL_PATTERN     0
 #define OTHER_MODES_ALPHA_DITHER_SEL_INV_PATTERN (1ULL<<36)
@@ -348,6 +351,91 @@ void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb
 
 // 0x3C Set Combine Mode
 
+// Combiner = (A - B) * C + D
+
+#define COMBINER_RGB_A_COMBINED    0
+#define COMBINER_RGB_A_TEX0        1
+#define COMBINER_RGB_A_TEX1        2
+#define COMBINER_RGB_A_PRIMITIVE   3
+#define COMBINER_RGB_A_SHADE       4
+#define COMBINER_RGB_A_ENVIRONMENT 5
+#define COMBINER_RGB_A_ONE         6
+#define COMBINER_RGB_A_NOISE       7
+#define COMBINER_RGB_A_ZERO        8
+
+#define COMBINER_RGB_B_COMBINED    0
+#define COMBINER_RGB_B_TEX0        1
+#define COMBINER_RGB_B_TEX1        2
+#define COMBINER_RGB_B_PRIMITIVE   3
+#define COMBINER_RGB_B_SHADE       4
+#define COMBINER_RGB_B_ENVIRONMENT 5
+#define COMBINER_RGB_B_CENTER      6
+#define COMBINER_RGB_B_K4          7
+#define COMBINER_RGB_B_ZERO        8
+
+#define COMBINER_RGB_C_COMBINED          0
+#define COMBINER_RGB_C_TEX0              1
+#define COMBINER_RGB_C_TEX1              2
+#define COMBINER_RGB_C_PRIMITIVE         3
+#define COMBINER_RGB_C_SHADE             4
+#define COMBINER_RGB_C_ENVIRONMENT       5
+#define COMBINER_RGB_C_SCALE             6
+#define COMBINER_RGB_C_COMBINED_ALPHA    7
+#define COMBINER_RGB_C_TEX0_ALPHA        8
+#define COMBINER_RGB_C_TEX1_ALPHA        9
+#define COMBINER_RGB_C_PRIMITIVE_ALPHA   10
+#define COMBINER_RGB_C_SHADE_ALPHA       11
+#define COMBINER_RGB_C_ENVIRONMENT_ALPHA 12
+#define COMBINER_RGB_C_LOD_FRACTION      13
+#define COMBINER_RGB_C_PRIM_LOD_FRAC     14
+#define COMBINER_RGB_C_K5                15
+#define COMBINER_RGB_C_ZERO              16
+
+#define COMBINER_RGB_D_COMBINED    0
+#define COMBINER_RGB_D_TEX0        1
+#define COMBINER_RGB_D_TEX1        2
+#define COMBINER_RGB_D_PRIMITIVE   3
+#define COMBINER_RGB_D_SHADE       4
+#define COMBINER_RGB_D_ENVIRONMENT 5
+#define COMBINER_RGB_D_ONE         6
+#define COMBINER_RGB_D_ZERO        7
+
+#define COMBINER_ALPHA_A_COMBINED    0
+#define COMBINER_ALPHA_A_TEX0        1
+#define COMBINER_ALPHA_A_TEX1        2
+#define COMBINER_ALPHA_A_PRIMITIVE   3
+#define COMBINER_ALPHA_A_SHADE       4
+#define COMBINER_ALPHA_A_ENVIRONMENT 5
+#define COMBINER_ALPHA_A_ONE         6
+#define COMBINER_ALPHA_A_ZERO        7
+
+#define COMBINER_ALPHA_B_COMBINED    0
+#define COMBINER_ALPHA_B_TEX0        1
+#define COMBINER_ALPHA_B_TEX1        2
+#define COMBINER_ALPHA_B_PRIMITIVE   3
+#define COMBINER_ALPHA_B_SHADE       4
+#define COMBINER_ALPHA_B_ENVIRONMENT 5
+#define COMBINER_ALPHA_B_ONE         6
+#define COMBINER_ALPHA_B_ZERO        7
+
+#define COMBINER_ALPHA_C_LOD_FRACTION  0
+#define COMBINER_ALPHA_C_TEX0          1
+#define COMBINER_ALPHA_C_TEX1          2
+#define COMBINER_ALPHA_C_PRIMITIVE     3
+#define COMBINER_ALPHA_C_SHADE         4
+#define COMBINER_ALPHA_C_ENVIRONMENT   5
+#define COMBINER_ALPHA_C_PRIM_LOD_FRAC 6
+#define COMBINER_ALPHA_C_ZERO          7
+
+#define COMBINER_ALPHA_D_COMBINED    0
+#define COMBINER_ALPHA_D_TEX0        1
+#define COMBINER_ALPHA_D_TEX1        2
+#define COMBINER_ALPHA_D_PRIMITIVE   3
+#define COMBINER_ALPHA_D_SHADE       4
+#define COMBINER_ALPHA_D_ENVIRONMENT 5
+#define COMBINER_ALPHA_D_ONE         6
+#define COMBINER_ALPHA_D_ZERO        7
+
 #define RDP_SET_COMBINE_MODE(rgb_a1, rgb_b1, rgb_c1, rgb_d1, \
 			     a_a1, a_b1, a_c1, a_d1, \
 			     rgb_a2, rgb_b2, rgb_c2, rgb_d2, \
@@ -363,6 +451,12 @@ void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb
 		RDP_V(a_d1, 3, 9) | RDP_V(rgb_d2, 3, 6) | \
 		RDP_V(a_b2, 3, 3) | RDP_V(a_d2, 3, 0))
 
+// In 1-Cycle mode only the second cycle configuration is used, the first cycle configuration is ignored.
+#define RDP_SET_COMBINE_MODE_1CYCLE(rgb_a, rgb_b, rgb_c, rgb_d, a_a, a_b, a_c, a_d) \
+	RDP_SET_COMBINE_MODE(rgb_a, rgb_b, rgb_c, rgb_d, \
+			     a_a, a_b, a_c, a_d, \
+			     rgb_a, rgb_b, rgb_c, rgb_d, \
+			     a_a, a_b, a_c, a_d)
 // 0x3D Set Texture Image
 
 #define RDP_SET_TEXTURE_IMAGE(format, size, width, dramAddr) RDP_IMG(0x3D, format, size, width, dramAddr)
@@ -386,4 +480,5 @@ void RDP_FillRectangle(union RSPCommand* cmdListDest, float x, float y, float wi
 void RDP_SetFillColor(union RSPCommand* cmdListDest, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 void RDP_SetPrimColor(union RSPCommand* cmdListDest, uint8_t minLevel, uint8_t primLODFrac, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 void RDP_SetCombineMode(union RSPCommand* cmdListDest, uint8_t rgb_a1, uint8_t rgb_b1, uint8_t rgb_c1, uint8_t rgb_d1, uint8_t a_a1, uint8_t a_b1, uint8_t a_c1, uint8_t a_d1, uint8_t rgb_a2, uint8_t rgb_b2, uint8_t rgb_c2, uint8_t rgb_d2, uint8_t a_a2, uint8_t a_b2, uint8_t a_c2, uint8_t a_d2);
+void RDP_SetCombineMode1Cycle(union RSPCommand* cmdListDest, uint8_t rgb_a, uint8_t rgb_b, uint8_t rgb_c, uint8_t rgb_d, uint8_t a_a, uint8_t a_b, uint8_t a_c, uint8_t a_d);
 void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr);

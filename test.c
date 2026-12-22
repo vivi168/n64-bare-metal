@@ -618,10 +618,8 @@ void main(void)
 			RDP_FillRectangle(&nextCmd[4], 0, 0, SCREEN_W - 1, SCREEN_H - 1);
 			RDP_SyncPipe(&nextCmd[5]);
 			RDP_SetOtherModes(&nextCmd[6], OTHER_MODES_CYCLE_TYPE_1_CYCLE | OTHER_MODES_RGB_DITHER_SEL_NO_DITHER | OTHER_MODES_ALPHA_DITHER_SEL_NO_DITHER);
-			RDP_SetCombineMode(&nextCmd[7], 0xF, 0xF, 0x1F, 0x3,
-			                                0x7, 0x7,  0x7, 0x3,
-			                                0xF, 0xF, 0x1F, 0x3,
-			                                0x7, 0x7,  0x7, 0x3);
+			RDP_SetCombineMode1Cycle(&nextCmd[7], COMBINER_RGB_A_ZERO,   COMBINER_RGB_B_ZERO,   COMBINER_RGB_C_ZERO,   COMBINER_RGB_D_PRIMITIVE,
+												  COMBINER_ALPHA_A_ZERO, COMBINER_ALPHA_B_ZERO, COMBINER_ALPHA_C_ZERO, COMBINER_ALPHA_D_PRIMITIVE);
 
 			for (int i = 0; i < 12; i++) {
 				int c = (i>>1);

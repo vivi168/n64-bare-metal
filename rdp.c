@@ -206,6 +206,13 @@ void RDP_SetCombineMode(union RSPCommand* cmdListDest, uint8_t rgb_a1, uint8_t r
 	*p = (union RSPCommand)RDP_SET_COMBINE_MODE(rgb_a1, rgb_b1, rgb_c1, rgb_d1, a_a1, a_b1, a_c1, a_d1, rgb_a2, rgb_b2, rgb_c2, rgb_d2, a_a2, a_b2, a_c2, a_d2);
 }
 
+void RDP_SetCombineMode1Cycle(union RSPCommand* cmdListDest, uint8_t rgb_a, uint8_t rgb_b, uint8_t rgb_c, uint8_t rgb_d, uint8_t a_a, uint8_t a_b, uint8_t a_c, uint8_t a_d)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RDP_SET_COMBINE_MODE_1CYCLE(rgb_a, rgb_b, rgb_c, rgb_d, a_a, a_b, a_c, a_d);
+}
+
 void RDP_SetColorImage(union RSPCommand* cmdListDest, uint8_t format, uint8_t size, uint16_t width, uint32_t dramAddr)
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
