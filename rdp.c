@@ -40,11 +40,25 @@ void* CommandAllocator_AllocTail(struct CommandAllocator* allocator, uint32_t nb
 
 // --------
 
+void RSP_Noop(union RSPCommand* cmdListDest)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RSP_NOOP();
+}
+
 void RSP_SetMatrix(union RSPCommand* cmdListDest, uint32_t dramAddr)
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
 	*p = (union RSPCommand)RSP_SET_MATRIX(dramAddr);
+}
+
+void RSP_SetVertexBuffer(union RSPCommand* cmdListDest, uint32_t dramAddr)
+{
+	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
+
+	*p = (union RSPCommand)RSP_SET_VERTEX_BUFFER(dramAddr);
 }
 
 // --------

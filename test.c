@@ -509,8 +509,15 @@ void main(void)
 
 		InvalidateDCache(testMat, sizeof(struct Mat4x4s));
 
-		union RSPCommand* nextCmd = CommandAllocator_Allocate(&g_RspTestAlloc, 1);
+		union RSPCommand* nextCmd = CommandAllocator_Allocate(&g_RspTestAlloc, 28);
+		// dummy RDP passthrough cmds, expected rsp debug values: s3=2, s4=1c, s5=7331, s6=1337
+		memset(&nextCmd[0], 1, 28 * sizeof(union RSPCommand));
+		InvalidateDCache(nextCmd, 28 * sizeof(union RSPCommand));
+
+		// bug: if we invalidate d-cache after writing via KSEG1, it seems to keep memset values...
 		RSP_SetMatrix(&nextCmd[0], PHYSADDR(testMat));
+		RSP_SetVertexBuffer(&nextCmd[1], 0);
+		RSP_Noop(&nextCmd[27]);
 
 		testTask->cmdBufferAddr = g_RspTestAlloc.arena;
 		testTask->cmbBufferSize =  (g_RspTestAlloc.next - g_RspTestAlloc.arena) * sizeof(union RSPCommand);

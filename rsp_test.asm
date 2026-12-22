@@ -2,10 +2,15 @@
 .create "build/rsp_test_code.bin", 0
 
 MAX_CMD_COUNT equ 24
-CMD_BUF_SLICE_SIZE_IN_BYTES equ (MAX_CMD_COUNT * 8)
+CMD_BYTE_SIZE equ 8
+CMD_BUF_SLICE_SIZE_IN_BYTES equ (MAX_CMD_COUNT * CMD_BYTE_SIZE)
 MAX_VERTEX_COUNT equ 64
 VERT_BUF_SIZE_IN_BYTES equ (MAX_VERTEX_COUNT * 4 * 4)
 MATRIX_SIZE_IN_BYTES equ (4*4 * 2 * 2)
+
+nextCmdPtr equ s0
+nextCmdDRAMAddr equ s1
+cmdBufferRemainingBytes equ s2
 
 // TODO: macro vs function? IMEM is tight... (4kb)
 .macro WhileDMAFull
@@ -34,20 +39,30 @@ MATRIX_SIZE_IN_BYTES equ (4*4 * 2 * 2)
 */
 
 EntryPoint:
-	// we assume DMA is idle when we start RSP execution
-	// transfer the command buffer
+	lw nextCmdDRAMAddr, g_CmdBufferDRAMAddr(r0)
+	lw cmdBufferRemainingBytes, g_CmdBufferTotalSizeInBytes(r0)
+
+	xor s3, s3, s3  // DEBUG: count number of transfer
+	xor s4, s4, s4  // DEBUG: count number of command processed
+
+while_command_in_command_buffer:
+	// DMARead(g_CmdBufferSlice, nextCmdDRAMAddr, size - 1)
+	// FIXME: compute actual size instead of transfering full slice each time. cmdBufferRemainingBytes > CMD_BUF_SLICE_SIZE_IN_BYTES ? CMD_BUF_SLICE_SIZE_IN_BYTES : cmdBufferRemainingBytes
 	la a0, g_CmdBufferSlice
-	sw a0, g_NextCmdPtr(r0)
-	lw a1, g_CmdBufferDRAMAddr(r0)
-	sw a1, g_NextCmdDRAMAddr(r0)
-
+	move a1, nextCmdDRAMAddr
 	jal DMARead
-		li a2, CMD_BUF_SLICE_SIZE_IN_BYTES - 1
+		ori a2, r0, CMD_BUF_SLICE_SIZE_IN_BYTES - 1
 
-process_command_loop:
-	lw a0, g_NextCmdPtr(r0)
-	lb t0, 0(a0) // load cmd op (upper byte), sign extend (RSP commands are 0x80->0xff)
-	blez t0, handle_rsp_command
+	addiu s3, s3, 1
+	addiu nextCmdDRAMAddr, nextCmdDRAMAddr, CMD_BUF_SLICE_SIZE_IN_BYTES // nextCmdDRAMAddr += size
+
+	move nextCmdPtr, a0 // nextCmdPtr = g_CmdBufferSlice
+while_command_in_slice:
+	blez cmdBufferRemainingBytes, done_processing_commands
+
+	lb t0, 0(nextCmdPtr) // load cmd op (upper byte), sign extend (RSP commands are 0x80->0xff)
+	bltz t0, handle_rsp_command
+		nop
 
 	nop // TODO RDP passthrough
 
@@ -58,16 +73,21 @@ handle_rsp_command:
 	addiu t0, t0, 0x80
 	sll t0, t0, 1 // each LUT entry is a short so shift
 
+	lhu t1, RSPCommandHandlers(t0)
 	jalr t1
-		lhu t1, RSPCommandHandlers(t0)
+		nop
 
 process_command_loop_end:
-	// TODO: in case we didn't fetch 24 commands must also decode cmd code and check if valid or not
-	// must also clear the cmd buffer each time? else leftover garbage is left...
-	// addiu t0, t0, -1
-	// bnez t0, process_command_loop
+	addiu s4, s4, 1
+	addiu nextCmdPtr, nextCmdPtr, 8 // nextCmdPtr += 8
 
+	bltu nextCmdPtr, g_CmdBufferSliceEnd, while_command_in_slice // if nextCmdPtr < g_CmdBufferSliceEnd: goto while_command_in_slice
+		addiu cmdBufferRemainingBytes, cmdBufferRemainingBytes, -8 // cmdBufferRemainingBytes -= 8
 
+	b while_command_in_command_buffer
+		nop
+
+done_processing_commands:
 
 
 // ==== TEST IS FROM HERE ====
@@ -140,10 +160,11 @@ vmadh v16, v3, v8[3h] // a_hi, b_hi
 	nop
 
 RSP_NOOPHandler:
+	ori s5, r0, 0x7331
 	jr ra
 	nop
 
-RSP_SetMatrixHandler: // (a0: g_NextCmdPtr)
+RSP_SetMatrixHandler: // (a0: nextCmdPtr)
 	addiu a0, a0, 4 // read lower 32 bits of the cmd word = matrix address in DRAM
 	lw a1, 0(a0)
 
@@ -160,6 +181,7 @@ RSP_SetMatrixHandler: // (a0: g_NextCmdPtr)
 	nop
 
 RSP_SetVertexBufferHandler:
+	ori s6, r0, 0x1337
 	jr ra
 	nop
 
@@ -192,20 +214,6 @@ g_CmdBufferTotalSizeInBytes:
 	.skip 4
 pad:
 	.skip 8
-
-/*
-	TODO: loop command buffer properly.
-	we know the total size, in g_CmdBufferTotalSizeInBytes
-	we know the pointer to next command (g_NextCmdPtr)
-	we know CMD_BUF_SLICE_SIZE_IN_BYTES
-	should have an additional command pointer that keeps incrementing (g_NextCmdAddr) (Addr sufix = DRAM, Ptr Sufix = SP_MEM)
-	compare g_NextCmdAddr to g_CmdBufferDRAMAddr+g_CmdBufferTotalSizeInBytes: if > we are done.
-	compare g_NextCmdPtr to g_CmdBufferSliceEnd: if > we need to download the next batch
-*/
-g_NextCmdPtr: // pointer to next command
-	.dw 0
-g_NextCmdDRAMAddr: // decrementing counter, MAX_CMD_COUNT -> 0
-	.db 0
 
 .align 16
 g_CmdBufferSlice: // holds MAX_CMD_COUNT commands
