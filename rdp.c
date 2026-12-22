@@ -54,11 +54,11 @@ void RSP_SetMatrix(union RSPCommand* cmdListDest, uint32_t dramAddr)
 	*p = (union RSPCommand)RSP_SET_MATRIX(dramAddr);
 }
 
-void RSP_SetVertexBuffer(union RSPCommand* cmdListDest, uint32_t dramAddr)
+void RSP_SetVertexBuffer(union RSPCommand* cmdListDest, uint32_t dramAddr, uint8_t numVerts)
 {
 	volatile union RSPCommand *p = (volatile union RSPCommand *)KSEG1ADDR(cmdListDest);
 
-	*p = (union RSPCommand)RSP_SET_VERTEX_BUFFER(dramAddr);
+	*p = (union RSPCommand)RSP_SET_VERTEX_BUFFER(dramAddr, numVerts);
 }
 
 // --------

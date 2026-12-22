@@ -75,7 +75,7 @@ handle_rsp_command:
 
 	lhu t1, RSPCommandHandlers(t0)
 	jalr t1
-		nop
+		move a0, nextCmdPtr
 
 process_command_loop_end:
 	addiu s4, s4, 1
@@ -175,14 +175,39 @@ RSP_SetMatrixHandler: // (a0: nextCmdPtr)
 	move v0, ra
 
 	jal DMARead
-		li a2, MATRIX_SIZE_IN_BYTES - 1
+		ori a2, r0, MATRIX_SIZE_IN_BYTES - 1
 
 	jr v0
 	nop
 
-RSP_SetVertexBufferHandler:
-	ori s6, r0, 0x1337
-	jr ra
+RSP_SetVertexBufferHandler: // (a0: nextCmdPtr)
+	// retrieve numVert (remember: we encode numVert-1)
+	lw a2, 0(a0)
+	move t4, a2
+	andi a2, a2, 0x3f
+	addi a2, a2, 1
+	sll a2, a2, 3 // get size in byte. (we pass uint16_t, so numVerts * 4 * 2)
+	addiu a2, a2, -1 // DMA expect size - 1
+	move t7, a2
+
+	addiu a0, a0, 4
+	lw a1, 0(a0)
+
+	move t6, a1
+
+	// since we transform in place, we store vertices from the middle of the buffer
+	// (we pass vertex as short (16 bits), upon transformation we have s15.16 (32 bits))
+	la a0, g_VertexBuffer + VERT_BUF_SIZE_IN_BYTES/2
+	move t5, a0
+
+	move v0, ra
+
+	jal DMARead
+		nop
+
+	// TODO: here: transform all vertices in place.
+
+	jr v0
 	nop
 
 // DRAM->SP_MEM
@@ -259,7 +284,7 @@ vector2_f:
 	.dh 0xa148, 0x47dc, 0xfaa0, 0x0cda
 
 .align 16
-g_VertexBuffer:
+g_VertexBuffer: // this is only positions for now... need to settle for interleaved or not...
 	.skip VERT_BUF_SIZE_IN_BYTES
 g_VertexBufferEnd:
 

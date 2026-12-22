@@ -36,11 +36,12 @@ struct RSPTask {
 
 #define RSP_NOOP(dramAddr) RDP_W(RDP_V(0x80, 8, 24), 0)
 #define RSP_SET_MATRIX(dramAddr) RDP_W(RDP_V(0x81, 8, 24), (dramAddr))
-#define RSP_SET_VERTEX_BUFFER(dramAddr) RDP_W(RDP_V(0x82, 8, 24), (dramAddr))
+#define RSP_SET_VERTEX_BUFFER(dramAddr, numVert) RDP_W(RDP_V(0x82, 8, 24) | RDP_V(numVert, 6, 0), (dramAddr))
 
 void RSP_Noop(union RSPCommand* cmdListDest);
 void RSP_SetMatrix(union RSPCommand* cmdListDest, uint32_t dramAddr);
-void RSP_SetVertexBuffer(union RSPCommand* cmdListDest, uint32_t dramAddr);
+// 6 bits for numVerts. pass actual numVerts-1 (MAX_VERT is 64)
+void RSP_SetVertexBuffer(union RSPCommand* cmdListDest, uint32_t dramAddr, uint8_t numVerts);
 
 void CommandAllocator_Init(struct CommandAllocator* allocator, union RSPCommand* arena, uint32_t capacity);
 void CommandAllocator_Reset(struct CommandAllocator* allocator);
