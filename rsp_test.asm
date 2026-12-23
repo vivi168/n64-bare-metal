@@ -183,25 +183,21 @@ RSP_SetMatrixHandler: // (a0: nextCmdPtr)
 RSP_SetVertexBufferHandler: // (a0: nextCmdPtr)
 	// retrieve numVert (remember: we encode numVert-1)
 	lw a2, 0(a0)
-	move t4, a2
 	andi a2, a2, 0x3f
 	addi a2, a2, 1
 	sll a2, a2, 3 // get size in byte. (we pass uint16_t, so numVerts * 4 * 2)
 	addiu a2, a2, -1 // DMA expect size - 1
-	move t7, a2
 
 	addiu a0, a0, 4
 	lw a1, 0(a0)
 
-	move t6, a1
-
 	// since we transform in place, we store vertices from the middle of the buffer
 	// (we pass vertex as short (16 bits), upon transformation we have s15.16 (32 bits))
 	la a0, g_VertexBuffer + VERT_BUF_SIZE_IN_BYTES/2
-	move t5, a0
 
 	move v0, ra
 
+	// TODO: non-wait version, so we can setup matrix in the meantime
 	jal DMARead
 		nop
 
@@ -285,6 +281,32 @@ vector2_f:
 
 .align 16
 g_VertexBuffer: // this is only positions for now... need to settle for interleaved or not...
+/*
+	RSP DMA: dst, src, and nb should be multiple of 8 bytes.
+	this affects how we can store vertices in DRAM...
+	in the transform, we don't need to read v.w for M[3] * v.w
+	we can just load 1 into a spare vector. eg, load v31.x=1, then with [0] broadcast (v30[0]) we broadcast the 1
+	that means we can send only 3 u16 for positions.
+	semi-interleaved:
+	struct VertexA {
+		// first DMA batch
+		int16_t positions[3]; // 6
+		uint16_t rgb555;      // 2 // store away while we are transforming(dual issue)
+	};
+	struct VertexB {
+		// second DMA batch, while we are transforming vertices
+		int8_t normal[3];     // 3
+		uint8_t alpha;        // 1
+		int16_t st[2];        // 4
+	};
+
+	// dual issue: so we can store rgb555 somewhere while transforming the positions
+	// + M[3] * v.w(1)
+	vmadn v16, v7, v31[0] // VU
+	ssv v8[6], 0(t0) // SU
+	vmadh v16, v3, v31[0] // VU
+	ssv v8[14], 2(t0) // SU
+*/
 	.skip VERT_BUF_SIZE_IN_BYTES
 g_VertexBufferEnd:
 
